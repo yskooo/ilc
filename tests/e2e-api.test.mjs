@@ -1,19 +1,25 @@
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert';
 import { spawn } from 'child_process';
+import fs from 'fs';
 import path from 'path';
 
 const PORT = 3005;
 const BASE_URL = `http://127.0.0.1:${PORT}/api`;
+const DB_FILE = path.resolve(process.cwd(), 'apps/cms/data/db.json');
 
 describe('End-to-End Mobile & CMS Integrated API Tests', () => {
   let serverProcess = null;
+  let originalDbSnapshot = '';
   let adminToken = '';
   let memberToken = '';
   let createdVideoId = '';
   let createdFeedbackId = '';
 
   before(async () => {
+    if (fs.existsSync(DB_FILE)) {
+      originalDbSnapshot = fs.readFileSync(DB_FILE, 'utf-8');
+    }
     // Start Next.js server with Node binary
     console.log(`Starting CMS server on port ${PORT}...`);
     const nextBin = path.resolve(process.cwd(), 'apps/cms/node_modules/next/dist/bin/next');
@@ -50,6 +56,9 @@ describe('End-to-End Mobile & CMS Integrated API Tests', () => {
   after(() => {
     if (serverProcess) {
       serverProcess.kill();
+    }
+    if (originalDbSnapshot) {
+      fs.writeFileSync(DB_FILE, originalDbSnapshot, 'utf-8');
     }
   });
 
@@ -226,5 +235,115 @@ describe('End-to-End Mobile & CMS Integrated API Tests', () => {
       body: JSON.stringify({ title: 'Hack', message: 'Fake message' }),
     });
     assert.strictEqual(badRes.status, 403, 'Regular member must receive 403 Forbidden for admin operations');
+
+    // Also verify unauthorized member cannot access aggregate analytics endpoint
+    const badAnalyticsRes = await fetch(`${BASE_URL}/analytics`, {
+      headers: { Authorization: `Bearer ${memberToken}` },
+    });
+    assert.strictEqual(badAnalyticsRes.status, 403, 'Regular member must receive 403 Forbidden for GET /api/analytics');
+  });
+
+  it('10. Analytics & Insights tracks audience events, deduplicates, excludes admin activity, and computes verified KPIs', async () => {
+    // 1. Member watches a video (video_viewed)
+    const viewRes1 = await fetch(`${BASE_URL}/analytics`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${memberToken}`,
+      },
+      body: JSON.stringify({
+        event_name: 'video_viewed',
+        event_properties: {
+          video_id: 'vid-001',
+          video_title: 'Edge of the North: Whispers of the Ivatan',
+          category: 'Culture & Festivals',
+        },
+      }),
+    });
+    assert.strictEqual(viewRes1.status, 200);
+    const viewData1 = await viewRes1.json();
+    assert.strictEqual(viewData1.success, true);
+
+    // 2. Immediate duplicate submission within deduplication window returns same event ID without double-counting
+    const viewRes2 = await fetch(`${BASE_URL}/analytics`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${memberToken}`,
+      },
+      body: JSON.stringify({
+        event_name: 'video_viewed',
+        event_properties: {
+          video_id: 'vid-001',
+          video_title: 'Edge of the North: Whispers of the Ivatan',
+          category: 'Culture & Festivals',
+        },
+      }),
+    });
+    const viewData2 = await viewRes2.json();
+    assert.strictEqual(viewData2.event.id, viewData1.event.id, 'Duplicate event within 10s must be deduplicated');
+
+    // 3. Member clicks promotional offer
+    const promoRes = await fetch(`${BASE_URL}/analytics`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${memberToken}`,
+      },
+      body: JSON.stringify({
+        event_name: 'promotion_clicked',
+        event_properties: {
+          promotion_id: 'otamigo-offer',
+          promotion_title: 'Fastcraft Ferries & Island Flights',
+        },
+      }),
+    });
+    assert.strictEqual(promoRes.status, 200);
+
+    // 4. Admin session events are ignored so admin activity never inflates audience metrics
+    const adminEvtRes = await fetch(`${BASE_URL}/analytics`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        event_name: 'video_viewed',
+        event_properties: { video_id: 'vid-001' },
+      }),
+    });
+    const adminEvtData = await adminEvtRes.json();
+    assert.strictEqual(adminEvtData.ignored, true, 'Admin activity must not be counted as audience activity');
+
+    // 5. Authorized Admin fetches Analytics Dashboard Summary across presets and aggregations
+    const summaryRes = await fetch(`${BASE_URL}/analytics?preset=30d&aggregation=daily`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.strictEqual(summaryRes.status, 200);
+    const summaryData = await summaryRes.json();
+    assert.strictEqual(summaryData.success, true);
+
+    const { summary } = summaryData;
+    assert.ok(summary.kpis.totalMembers.value >= 2, 'Total members must reflect registered members');
+    assert.ok(summary.kpis.monthlyActiveMembers.value >= 1, 'Monthly active members must include active member');
+    assert.ok(summary.kpis.videoViews.value >= 1, 'Video views must reflect tracked view');
+    assert.ok(summary.kpis.promotionalEngagement.promotionClicks >= 1, 'Promotional clicks must reflect tracked click');
+
+    // Verify uploaded video without views honestly reports 0 trackedViews
+    const draftOrUnwatchedVideo = summary.contentPerformance.items.find((i) => i.id === createdVideoId);
+    assert.ok(draftOrUnwatchedVideo, 'Uploaded video must appear in content performance list');
+    assert.strictEqual(draftOrUnwatchedVideo.trackedViews, 0, 'Unwatched uploaded video must report 0 tracked views');
+
+    // Verify voucher issued vs redeemed distinction
+    assert.ok(
+      summary.promotionalPerformance.totals.vouchersIssued >= summary.promotionalPerformance.totals.vouchersRedeemed,
+      'Vouchers issued and vouchers redeemed must be tracked distinctly'
+    );
+
+    // Verify Recent Platform Activity contains no member emails or passwords
+    for (const act of summary.recentActivity) {
+      assert.doesNotMatch(act.actorDisplay, /@/, 'Recent activity actorDisplay must never expose member email');
+      assert.doesNotMatch(act.summary, /@/, 'Recent activity summary must never expose member email');
+    }
   });
 });

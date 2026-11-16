@@ -19,6 +19,7 @@ import {
   computeMemberId,
 } from '../constants/prototypeTheme';
 import { RADII, SHADOWS, TYPO } from '../constants/uiTokens';
+import { analyticsService } from '../services/analytics';
 
 interface ProfileScreenProps {
   theme: ThemeMode;
@@ -197,12 +198,17 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               variant="primary"
               size="sm"
               label="Claim"
-              onPress={() =>
+              onPress={() => {
+                analyticsService.trackEvent('promotion_clicked', {
+                  promotion_id: 'gift-001',
+                  promotion_title: gift.text,
+                  action: 'claim_welcome_gift',
+                });
                 onPushToast(
                   'Gift Ready',
                   `Present code to cashier: ${memberId}`
-                )
-              }
+                );
+              }}
             />
           </View>
         </View>

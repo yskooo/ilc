@@ -280,3 +280,29 @@ button {
 .data-table tr:hover td {
   background-color: #f9fbf9;
 }
+
+/* Responsive Analytics Layout */
+.analytics-bottom-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 24px;
+}
+
+.analytics-promo-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1024px) {
+  .analytics-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .analytics-promo-strip {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

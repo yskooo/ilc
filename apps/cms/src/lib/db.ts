@@ -14,7 +14,15 @@ import {
   AuditEvent,
   AnalyticsEvent,
   SanitizedMemberProfile,
+  AnalyticsDashboardSummary,
+  AnalyticsDateRangePreset,
+  AnalyticsAggregationInterval,
+  MembershipGrowthPoint,
+  ContentPerformanceItem,
+  PromotionalCampaignPerformance,
+  PlatformActivityItem,
 } from '@ilc/shared';
+import realYoutubeData from '../../data/realYoutubeContent.json';
 import {
   generateMembershipCode,
   generateRedemptionCode,
@@ -417,6 +425,14 @@ class DatabaseManager {
     // Auto-issue active welcome gifts for new members
     this.issueNewMemberGifts(userId, now);
 
+    if (role === 'member') {
+      this.trackAnalytics(
+        'member_registered',
+        { membership_code: membershipCode },
+        userId
+      );
+    }
+
     this.saveData(this.data);
     return { user: newUser, membership: newCard };
   }
@@ -434,6 +450,7 @@ class DatabaseManager {
       if (!alreadyIssued) {
         const issuedAt = new Date().toISOString();
         const expiresAt = calculateGiftExpiry(gift.validity_days);
+        const redemptionCode = generateRedemptionCode();
         this.data.member_gifts.push({
           id: `mg-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           user_id: userId,
@@ -442,8 +459,13 @@ class DatabaseManager {
           expires_at: expiresAt,
           status: 'active',
           redeemed_at: null,
-          redemption_code: generateRedemptionCode(),
+          redemption_code: redemptionCode,
         });
+        this.trackAnalytics(
+          'voucher_issued',
+          { gift_id: gift.id, gift_title: gift.title, redemption_code: redemptionCode },
+          userId
+        );
       }
     }
   }
@@ -508,9 +530,20 @@ class DatabaseManager {
     const now = new Date().toISOString();
     mg.status = 'redeemed';
     mg.redeemed_at = now;
+    const gift = this.data.welcome_gifts.find((g) => g.id === mg.gift_id);
     this.logAuditEvent(actorId, undefined, 'redeem_gift', 'member_gift', memberGiftId, {
       redemption_code: mg.redemption_code,
     });
+    this.trackAnalytics(
+      'voucher_redeemed',
+      {
+        member_gift_id: mg.id,
+        gift_id: mg.gift_id,
+        gift_title: gift?.title || 'Welcome Gift',
+        redemption_code: mg.redemption_code,
+      },
+      mg.user_id
+    );
     this.saveData(this.data);
     return mg;
   }
@@ -731,6 +764,11 @@ class DatabaseManager {
       updated_at: now,
     };
     this.data.feedback.unshift(fb);
+    this.trackAnalytics(
+      'feedback_submitted',
+      { merchant_name: fb.merchant_name, rating: fb.rating },
+      userId
+    );
     this.saveData(this.data);
     return fb;
   }
@@ -810,19 +848,876 @@ class DatabaseManager {
     return this.data.audit_events.slice(0, limit);
   }
 
-  trackAnalytics(eventName: string, properties: Record<string, any>, userId?: string | null): AnalyticsEvent {
+  trackAnalytics(
+    eventName: string,
+    properties: Record<string, any>,
+    userId?: string | null,
+    dedupeWindowSeconds = 10
+  ): AnalyticsEvent {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+
+    // Prevent accidental duplicate event submissions within a short window
+    if (dedupeWindowSeconds > 0 && this.data.analytics_events.length > 0) {
+      const entityKey =
+        properties?.video_id ||
+        properties?.promotion_id ||
+        properties?.gift_id ||
+        properties?.member_gift_id ||
+        properties?.destination ||
+        '';
+      const duplicate = this.data.analytics_events.find((e) => {
+        if (e.event_name !== eventName) return false;
+        if ((e.user_id || null) !== (userId || null)) return false;
+        const eEntity =
+          e.event_properties?.video_id ||
+          e.event_properties?.promotion_id ||
+          e.event_properties?.gift_id ||
+          e.event_properties?.member_gift_id ||
+          e.event_properties?.destination ||
+          '';
+        if (eEntity !== entityKey) return false;
+        const diffSec = (nowMs - new Date(e.occurred_at).getTime()) / 1000;
+        return diffSec >= 0 && diffSec <= dedupeWindowSeconds;
+      });
+      if (duplicate) {
+        return duplicate;
+      }
+    }
+
     const event: AnalyticsEvent = {
-      id: `evt-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      id: `evt-${nowMs}-${Math.floor(Math.random() * 1000)}`,
       user_id: userId || null,
       event_name: eventName,
       event_properties: properties,
-      occurred_at: new Date().toISOString(),
+      occurred_at: nowIso,
     };
     this.data.analytics_events.unshift(event);
-    if (this.data.analytics_events.length > 1000) {
-      this.data.analytics_events = this.data.analytics_events.slice(0, 1000);
+    if (this.data.analytics_events.length > 2000) {
+      this.data.analytics_events = this.data.analytics_events.slice(0, 2000);
     }
+    this.saveData(this.data);
     return event;
+  }
+
+  getAnalyticsEvents(): AnalyticsEvent[] {
+    return [...this.data.analytics_events];
+  }
+
+  getAnalyticsDashboardSummary(options?: {
+    preset?: AnalyticsDateRangePreset;
+    aggregation?: AnalyticsAggregationInterval;
+    startDate?: string;
+    endDate?: string;
+    selectedMonth?: string; // YYYY-MM for Monthly Active Members
+  }): AnalyticsDashboardSummary {
+    const preset: AnalyticsDateRangePreset = options?.preset || '30d';
+    const aggregation: AnalyticsAggregationInterval = options?.aggregation || 'daily';
+
+    const members = this.data.users.filter((u) => u.role === 'member');
+    const memberIds = new Set(members.map((m) => m.id));
+    const adminIds = new Set(this.data.users.filter((u) => u.role !== 'member').map((u) => u.id));
+
+    // Filter out any accidental admin events from audience activity
+    const audienceEvents = (this.data.analytics_events || []).filter(
+      (e) => !e.user_id || !adminIds.has(e.user_id)
+    );
+
+    // Find earliest data timestamp across member registrations, videos, gifts, feedback, and tracked events
+    const allTimestamps: number[] = [];
+    for (const m of members) {
+      const t = new Date(m.created_at).getTime();
+      if (!isNaN(t)) allTimestamps.push(t);
+    }
+    for (const mg of this.data.member_gifts) {
+      const t = new Date(mg.issued_at).getTime();
+      if (!isNaN(t)) allTimestamps.push(t);
+      if (mg.redeemed_at) {
+        const rt = new Date(mg.redeemed_at).getTime();
+        if (!isNaN(rt)) allTimestamps.push(rt);
+      }
+    }
+    for (const fb of this.data.feedback) {
+      const t = new Date(fb.created_at).getTime();
+      if (!isNaN(t)) allTimestamps.push(t);
+    }
+    for (const evt of audienceEvents) {
+      const t = new Date(evt.occurred_at).getTime();
+      if (!isNaN(t)) allTimestamps.push(t);
+    }
+
+    const now = new Date();
+    const earliestMs = allTimestamps.length > 0 ? Math.min(...allTimestamps) : null;
+    const earliestDataTimestamp = earliestMs ? new Date(earliestMs).toISOString() : null;
+
+    // Resolve reporting window [startMs, endMs]
+    let endMs = options?.endDate ? new Date(options.endDate).getTime() : now.getTime();
+    if (isNaN(endMs)) endMs = now.getTime();
+    // If endDate was given as YYYY-MM-DD, include the full day
+    if (options?.endDate && options.endDate.length === 10) {
+      endMs = new Date(`${options.endDate}T23:59:59.999Z`).getTime();
+    }
+
+    let startMs: number;
+    if (preset === 'custom' && options?.startDate) {
+      startMs = new Date(
+        options.startDate.length === 10 ? `${options.startDate}T00:00:00.000Z` : options.startDate
+      ).getTime();
+      if (isNaN(startMs)) startMs = endMs - 30 * 86400000;
+    } else if (preset === '7d') {
+      startMs = endMs - 7 * 86400000;
+    } else if (preset === '30d') {
+      startMs = endMs - 30 * 86400000;
+    } else if (preset === '90d') {
+      startMs = endMs - 90 * 86400000;
+    } else {
+      // 'all'
+      startMs = earliestMs ? Math.min(earliestMs, endMs - 30 * 86400000) : endMs - 30 * 86400000;
+    }
+
+    const durationMs = Math.max(86400000, endMs - startMs);
+    const prevEndMs = startMs - 1;
+    const prevStartMs = prevEndMs - durationMs;
+
+    // Determine whether sufficient historical data exists before startMs
+    const hasHistoricalData = earliestMs !== null && earliestMs <= startMs;
+
+    const computeComparison = (
+      currentVal: number,
+      prevVal: number | null,
+      hasHistory: boolean,
+      periodLabel: string
+    ): {
+      previousValue: number | null;
+      changePercent: number | null;
+      trend: 'up' | 'down' | 'neutral' | 'unavailable';
+      comparisonLabel: string;
+    } => {
+      if (!hasHistory || prevVal === null) {
+        return {
+          previousValue: null,
+          changePercent: null,
+          trend: 'unavailable',
+          comparisonLabel: 'Insufficient prior period history',
+        };
+      }
+      if (prevVal === 0) {
+        if (currentVal === 0) {
+          return {
+            previousValue: 0,
+            changePercent: 0,
+            trend: 'neutral',
+            comparisonLabel: `0 in prior ${periodLabel}`,
+          };
+        }
+        return {
+          previousValue: 0,
+          changePercent: null,
+          trend: 'up',
+          comparisonLabel: `+${currentVal} vs. 0 in prior ${periodLabel}`,
+        };
+      }
+      const pct = Math.round(((currentVal - prevVal) / prevVal) * 1000) / 10;
+      const trend = pct > 0 ? 'up' : pct < 0 ? 'down' : 'neutral';
+      const sign = pct > 0 ? '+' : '';
+      return {
+        previousValue: prevVal,
+        changePercent: pct,
+        trend,
+        comparisonLabel: `${sign}${pct}% vs. prior ${periodLabel} (${prevVal})`,
+      };
+    };
+
+    const periodLabel =
+      preset === '7d'
+        ? '7 days'
+        : preset === '30d'
+        ? '30 days'
+        : preset === '90d'
+        ? '90 days'
+        : 'period';
+
+    // =========================================================================
+    // 1. KPI: TOTAL MEMBERS (Cumulative as of endMs vs cumulative as of startMs)
+    // =========================================================================
+    const membersUpToEnd = members.filter((m) => new Date(m.created_at).getTime() <= endMs).length;
+    const membersUpToPrevEnd = hasHistoricalData
+      ? members.filter((m) => new Date(m.created_at).getTime() <= prevEndMs).length
+      : null;
+
+    const totalMembersComparison = computeComparison(
+      membersUpToEnd,
+      membersUpToPrevEnd,
+      hasHistoricalData,
+      periodLabel
+    );
+
+    // =========================================================================
+    // 2. KPI: MONTHLY ACTIVE MEMBERS (Selected Calendar Month or 30-day window)
+    // =========================================================================
+    // Qualifying activities:
+    // - Account registration (member_registered / users.created_at)
+    // - Authenticated session / activity (member_active)
+    // - Watching a video (video_viewed)
+    // - Interacting with a promotion or booking (promotion_clicked / booking_initiated)
+    // - Redeeming a welcome gift voucher (voucher_redeemed / member_gifts.redeemed_at)
+    // - Submitting merchant feedback (feedback_submitted / feedback.created_at)
+    const refDate = new Date(endMs);
+    const targetYear = options?.selectedMonth
+      ? parseInt(options.selectedMonth.split('-')[0], 10)
+      : refDate.getUTCFullYear();
+    const targetMonthIndex = options?.selectedMonth
+      ? parseInt(options.selectedMonth.split('-')[1], 10) - 1
+      : refDate.getUTCMonth();
+
+    const monthStartMs = Date.UTC(targetYear, targetMonthIndex, 1, 0, 0, 0, 0);
+    const monthEndMs = Date.UTC(targetYear, targetMonthIndex + 1, 0, 23, 59, 59, 999);
+    const prevMonthStartMs = Date.UTC(targetYear, targetMonthIndex - 1, 1, 0, 0, 0, 0);
+    const prevMonthEndMs = Date.UTC(targetYear, targetMonthIndex, 0, 23, 59, 59, 999);
+
+    const monthLabelStr = new Date(monthStartMs).toLocaleDateString('en-US', {
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'UTC',
+    });
+
+    const getActiveMemberSetForWindow = (wStart: number, wEnd: number): Set<string> => {
+      const activeSet = new Set<string>();
+
+      // 1. Registered during window
+      for (const m of members) {
+        const t = new Date(m.created_at).getTime();
+        if (t >= wStart && t <= wEnd) activeSet.add(m.id);
+      }
+      // 2. Redeemed a gift during window
+      for (const mg of this.data.member_gifts) {
+        if (mg.redeemed_at && memberIds.has(mg.user_id)) {
+          const t = new Date(mg.redeemed_at).getTime();
+          if (t >= wStart && t <= wEnd) activeSet.add(mg.user_id);
+        }
+      }
+      // 3. Submitted feedback during window
+      for (const fb of this.data.feedback) {
+        if (memberIds.has(fb.user_id)) {
+          const t = new Date(fb.created_at).getTime();
+          if (t >= wStart && t <= wEnd) activeSet.add(fb.user_id);
+        }
+      }
+      // 4. Tracked qualifying audience events with a member user_id
+      const qualifyingEventNames = new Set([
+        'member_registered',
+        'member_active',
+        'video_viewed',
+        'promotion_clicked',
+        'voucher_redeemed',
+        'booking_initiated',
+        'feedback_submitted',
+      ]);
+      for (const evt of audienceEvents) {
+        if (evt.user_id && memberIds.has(evt.user_id) && qualifyingEventNames.has(evt.event_name)) {
+          const t = new Date(evt.occurred_at).getTime();
+          if (t >= wStart && t <= wEnd) activeSet.add(evt.user_id);
+        }
+      }
+      return activeSet;
+    };
+
+    const currentMonthActiveMembers = getActiveMemberSetForWindow(monthStartMs, monthEndMs).size;
+    const hasPrevMonthHistory = earliestMs !== null && earliestMs <= prevMonthEndMs;
+    const prevMonthActiveMembers = hasPrevMonthHistory
+      ? getActiveMemberSetForWindow(prevMonthStartMs, prevMonthEndMs).size
+      : null;
+
+    const mamComparison = computeComparison(
+      currentMonthActiveMembers,
+      prevMonthActiveMembers,
+      hasPrevMonthHistory,
+      'month'
+    );
+
+    // =========================================================================
+    // 3. KPI: VIDEO VIEWS (Within Selected Reporting Period)
+    // =========================================================================
+    const videoViewEventsInPeriod = audienceEvents.filter((e) => {
+      if (e.event_name !== 'video_viewed') return false;
+      const t = new Date(e.occurred_at).getTime();
+      return t >= startMs && t <= endMs;
+    });
+
+    const videoViewEventsInPrevPeriod = hasHistoricalData
+      ? audienceEvents.filter((e) => {
+          if (e.event_name !== 'video_viewed') return false;
+          const t = new Date(e.occurred_at).getTime();
+          return t >= prevStartMs && t <= prevEndMs;
+        })
+      : null;
+
+    const trackedVideoViewsCount = videoViewEventsInPeriod.length;
+    const prevTrackedVideoViewsCount = videoViewEventsInPrevPeriod ? videoViewEventsInPrevPeriod.length : null;
+
+    // Evaluate external YouTube channel short/video view counts from realYoutubeContent.json where available
+    let externalYoutubeViewsTotal = 0;
+    const parseViewString = (str?: string): number | null => {
+      if (!str) return null;
+      const clean = str.toLowerCase().replace(/,/g, '').trim();
+      const kMatch = clean.match(/([\d.]+)\s*(?:k|thousand)/);
+      if (kMatch) return Math.round(parseFloat(kMatch[1]) * 1000);
+      const numMatch = clean.match(/(\d+)\s*view/);
+      if (numMatch) return parseInt(numMatch[1], 10);
+      return null;
+    };
+
+    for (const s of (realYoutubeData.shorts || []) as any[]) {
+      const vCount = parseViewString(`${s.viewCount || ''} ${s.title || ''}`);
+      if (vCount !== null) externalYoutubeViewsTotal += vCount;
+    }
+
+    const videoViewsComparison = computeComparison(
+      trackedVideoViewsCount,
+      prevTrackedVideoViewsCount,
+      hasHistoricalData,
+      periodLabel
+    );
+
+    // =========================================================================
+    // 4. KPI: PROMOTIONAL ENGAGEMENT (Within Selected Reporting Period)
+    // =========================================================================
+    // Promotional engagement comprises measurable promotional actions:
+    // - Promotion & partner offer clicks (promotion_clicked / booking_initiated)
+    // - Voucher claims/issuances (member_gifts issued in period)
+    // - Voucher redemptions (member_gifts redeemed in period)
+    const promoClickEventsInPeriod = audienceEvents.filter((e) => {
+      if (e.event_name !== 'promotion_clicked' && e.event_name !== 'booking_initiated') return false;
+      const t = new Date(e.occurred_at).getTime();
+      return t >= startMs && t <= endMs;
+    });
+
+    const promoImpressionEventsInPeriod = audienceEvents.filter((e) => {
+      if (e.event_name !== 'promotion_viewed') return false;
+      const t = new Date(e.occurred_at).getTime();
+      return t >= startMs && t <= endMs;
+    });
+
+    const vouchersIssuedInPeriod = this.data.member_gifts.filter((mg) => {
+      const t = new Date(mg.issued_at).getTime();
+      return t >= startMs && t <= endMs;
+    }).length;
+
+    const vouchersRedeemedInPeriod = this.data.member_gifts.filter((mg) => {
+      if (!mg.redeemed_at) return false;
+      const t = new Date(mg.redeemed_at).getTime();
+      return t >= startMs && t <= endMs;
+    }).length;
+
+    const totalPromoEngagementInPeriod =
+      promoClickEventsInPeriod.length + vouchersRedeemedInPeriod;
+
+    // Previous period promo engagement
+    let prevTotalPromoEngagement: number | null = null;
+    if (hasHistoricalData) {
+      const prevClicks = audienceEvents.filter((e) => {
+        if (e.event_name !== 'promotion_clicked' && e.event_name !== 'booking_initiated') return false;
+        const t = new Date(e.occurred_at).getTime();
+        return t >= prevStartMs && t <= prevEndMs;
+      }).length;
+      const prevRedemptions = this.data.member_gifts.filter((mg) => {
+        if (!mg.redeemed_at) return false;
+        const t = new Date(mg.redeemed_at).getTime();
+        return t >= prevStartMs && t <= prevEndMs;
+      }).length;
+      prevTotalPromoEngagement = prevClicks + prevRedemptions;
+    }
+
+    const promoEngagementComparison = computeComparison(
+      totalPromoEngagementInPeriod,
+      prevTotalPromoEngagement,
+      hasHistoricalData,
+      periodLabel
+    );
+
+    // =========================================================================
+    // B. MEMBERSHIP GROWTH CHART (Daily, Weekly, Monthly Aggregation)
+    // =========================================================================
+    const growthPoints: MembershipGrowthPoint[] = [];
+    const membersRegisteredInPeriod = members.filter((m) => {
+      const t = new Date(m.created_at).getTime();
+      return t >= startMs && t <= endMs;
+    }).length;
+
+    // Build buckets from startMs to endMs
+    const startDayUtc = new Date(startMs);
+    startDayUtc.setUTCHours(0, 0, 0, 0);
+
+    const endDayUtc = new Date(endMs);
+    endDayUtc.setUTCHours(23, 59, 59, 999);
+
+    if (aggregation === 'daily') {
+      // Cap daily buckets to max 90 days for clean chart readability
+      const effectiveStartMs = Math.max(startDayUtc.getTime(), endDayUtc.getTime() - 90 * 86400000);
+      const cursor = new Date(effectiveStartMs);
+      cursor.setUTCHours(0, 0, 0, 0);
+
+      while (cursor.getTime() <= endDayUtc.getTime()) {
+        const bStart = cursor.getTime();
+        const bEnd = bStart + 86400000 - 1;
+        const key = cursor.toISOString().slice(0, 10);
+        const label = cursor.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        });
+
+        const regs = members.filter((m) => {
+          const t = new Date(m.created_at).getTime();
+          return t >= bStart && t <= bEnd;
+        }).length;
+
+        const cum = members.filter((m) => new Date(m.created_at).getTime() <= bEnd).length;
+        growthPoints.push({ periodKey: key, label, registrations: regs, cumulativeMembers: cum });
+
+        cursor.setUTCDate(cursor.getUTCDate() + 1);
+      }
+    } else if (aggregation === 'weekly') {
+      const effectiveStartMs = Math.max(startDayUtc.getTime(), endDayUtc.getTime() - 365 * 86400000);
+      const cursor = new Date(effectiveStartMs);
+      // Align to Monday
+      const dayOfWeek = cursor.getUTCDay();
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      cursor.setUTCDate(cursor.getUTCDate() + diffToMonday);
+      cursor.setUTCHours(0, 0, 0, 0);
+
+      while (cursor.getTime() <= endDayUtc.getTime()) {
+        const bStart = cursor.getTime();
+        const bEnd = Math.min(endDayUtc.getTime(), bStart + 7 * 86400000 - 1);
+        const key = cursor.toISOString().slice(0, 10);
+        const label = `Wk of ${cursor.toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          timeZone: 'UTC',
+        })}`;
+
+        const regs = members.filter((m) => {
+          const t = new Date(m.created_at).getTime();
+          return t >= bStart && t <= bEnd;
+        }).length;
+
+        const cum = members.filter((m) => new Date(m.created_at).getTime() <= bEnd).length;
+        growthPoints.push({ periodKey: key, label, registrations: regs, cumulativeMembers: cum });
+
+        cursor.setUTCDate(cursor.getUTCDate() + 7);
+      }
+    } else {
+      // monthly
+      const cursor = new Date(Date.UTC(startDayUtc.getUTCFullYear(), startDayUtc.getUTCMonth(), 1));
+      while (cursor.getTime() <= endDayUtc.getTime()) {
+        const y = cursor.getUTCFullYear();
+        const mIdx = cursor.getUTCMonth();
+        const bStart = Date.UTC(y, mIdx, 1, 0, 0, 0, 0);
+        const bEnd = Math.min(endDayUtc.getTime(), Date.UTC(y, mIdx + 1, 0, 23, 59, 59, 999));
+        const key = `${y}-${String(mIdx + 1).padStart(2, '0')}`;
+        const label = cursor.toLocaleDateString('en-US', {
+          month: 'short',
+          year: 'numeric',
+          timeZone: 'UTC',
+        });
+
+        const regs = members.filter((m) => {
+          const t = new Date(m.created_at).getTime();
+          return t >= bStart && t <= bEnd;
+        }).length;
+
+        const cum = members.filter((m) => new Date(m.created_at).getTime() <= bEnd).length;
+        growthPoints.push({ periodKey: key, label, registrations: regs, cumulativeMembers: cum });
+
+        cursor.setUTCMonth(cursor.getUTCMonth() + 1);
+      }
+    }
+
+    // =========================================================================
+    // C. CONTENT PERFORMANCE (CMS VOD + Official YouTube Catalog)
+    // =========================================================================
+    const contentItems: ContentPerformanceItem[] = [];
+
+    // 1. All uploaded CMS VOD videos (never assume an uploaded video automatically has views)
+    for (const v of this.data.videos) {
+      const vViews = videoViewEventsInPeriod.filter(
+        (e) => e.event_properties?.video_id === v.id
+      );
+      const vEngagements = audienceEvents.filter((e) => {
+        const t = new Date(e.occurred_at).getTime();
+        if (t < startMs || t > endMs) return false;
+        return (
+          (e.event_name === 'video_engagement' || e.event_name === 'video_completed') &&
+          e.event_properties?.video_id === v.id
+        );
+      });
+
+      const viewerIds = new Set<string>();
+      for (const ev of vViews) {
+        if (ev.user_id) {
+          viewerIds.add(ev.user_id);
+        } else if (ev.event_properties?.session_id) {
+          viewerIds.add(String(ev.event_properties.session_id));
+        }
+      }
+
+      const uniqueMeasurable = vViews.length === 0 || viewerIds.size > 0;
+
+      contentItems.push({
+        id: v.id,
+        title: v.title,
+        source: 'cms_vod',
+        status: v.status,
+        categories: v.categories || [],
+        publishedAt: v.published_at || v.created_at,
+        trackedViews: vViews.length,
+        uniqueViewers: uniqueMeasurable ? viewerIds.size : null,
+        uniqueViewersMeasurable: uniqueMeasurable,
+        providerViews: null,
+        providerViewsLabel: null,
+        engagementActions: vEngagements.length,
+        totalMeasuredViews: vViews.length,
+      });
+    }
+
+    // 2. Also surface any YouTube catalog videos/shorts that have tracked in-app views or verified YouTube feed view counts
+    const ytCatalog = [
+      ...((realYoutubeData.videos || []) as any[]).map((y) => ({ ...y, isShort: false })),
+      ...((realYoutubeData.shorts || []) as any[]).map((s) => ({ ...s, isShort: true })),
+    ];
+
+    for (const yt of ytCatalog) {
+      const ytViews = videoViewEventsInPeriod.filter(
+        (e) => e.event_properties?.video_id === yt.id
+      );
+      const parsedProviderViews = parseViewString(`${yt.viewCount || ''} ${yt.title || ''}`);
+
+      if (ytViews.length > 0 || parsedProviderViews !== null) {
+        const viewerIds = new Set<string>();
+        for (const ev of ytViews) {
+          if (ev.user_id) viewerIds.add(ev.user_id);
+          else if (ev.event_properties?.session_id) viewerIds.add(String(ev.event_properties.session_id));
+        }
+
+        // Clean title if it had trailing view count text from YouTube scrape
+        const cleanTitle = String(yt.title || 'YouTube Broadcast').replace(/,\s*[\d.]+\s*thousand\s*views$/i, '');
+
+        contentItems.push({
+          id: yt.id,
+          title: cleanTitle,
+          source: 'youtube',
+          status: 'published',
+          categories: [yt.isShort ? 'YouTube Short' : 'YouTube Broadcast'],
+          publishedAt: null,
+          trackedViews: ytViews.length,
+          uniqueViewers: ytViews.length > 0 ? viewerIds.size : null,
+          uniqueViewersMeasurable: ytViews.length > 0,
+          providerViews: parsedProviderViews,
+          providerViewsLabel: yt.viewCount || (parsedProviderViews ? `${parsedProviderViews.toLocaleString()} views` : null),
+          engagementActions: 0,
+          totalMeasuredViews: ytViews.length + (parsedProviderViews || 0),
+        });
+      }
+    }
+
+    // Sort content performance:
+    // Prioritize CMS VOD items & items with tracked in-app views first, then provider views, then newest
+    contentItems.sort((a, b) => {
+      if (b.trackedViews !== a.trackedViews) return b.trackedViews - a.trackedViews;
+      if (a.source !== b.source) return a.source === 'cms_vod' ? -1 : 1;
+      return b.totalMeasuredViews - a.totalMeasuredViews;
+    });
+
+    const videosWithTrackedViews = this.data.videos.filter((v) =>
+      videoViewEventsInPeriod.some((e) => e.event_properties?.video_id === v.id)
+    ).length;
+
+    // =========================================================================
+    // D. PROMOTIONAL PERFORMANCE (Distinct Impressions, Clicks, Issued, Redeemed)
+    // =========================================================================
+    const promoCampaigns: PromotionalCampaignPerformance[] = [];
+
+    // 1. Welcome Gift Voucher Campaigns (from welcome_gifts & member_gifts)
+    for (const gift of this.data.welcome_gifts) {
+      const issuedForGift = this.data.member_gifts.filter((mg) => {
+        if (mg.gift_id !== gift.id) return false;
+        const t = new Date(mg.issued_at).getTime();
+        return t >= startMs && t <= endMs;
+      });
+
+      const redeemedForGift = this.data.member_gifts.filter((mg) => {
+        if (mg.gift_id !== gift.id || !mg.redeemed_at) return false;
+        const t = new Date(mg.redeemed_at).getTime();
+        return t >= startMs && t <= endMs;
+      });
+
+      const allForGift = this.data.member_gifts.filter((mg) => mg.gift_id === gift.id);
+      const activeCount = allForGift.filter((mg) => mg.status === 'active').length;
+      const expiredCount = allForGift.filter((mg) => mg.status === 'expired').length;
+
+      const giftImpressions = promoImpressionEventsInPeriod.filter(
+        (e) => e.event_properties?.promotion_id === gift.id || e.event_properties?.gift_id === gift.id
+      ).length;
+
+      const giftClicks = promoClickEventsInPeriod.filter(
+        (e) => e.event_properties?.promotion_id === gift.id || e.event_properties?.gift_id === gift.id
+      ).length;
+
+      const issuedCount = issuedForGift.length;
+      const redeemedCount = redeemedForGift.length;
+      const redemptionRate =
+        issuedCount > 0 ? Math.round((redeemedCount / issuedCount) * 1000) / 10 : null;
+
+      promoCampaigns.push({
+        id: gift.id,
+        title: gift.title,
+        type: 'welcome_gift',
+        isActive: gift.is_active,
+        impressions: giftImpressions,
+        clicks: giftClicks,
+        vouchersIssued: issuedCount,
+        vouchersRedeemed: redeemedCount,
+        activeVouchers: activeCount,
+        expiredVouchers: expiredCount,
+        redemptionRatePercent: redemptionRate,
+      });
+    }
+
+    // 2. Promotional Banners & Partner Booking Deals (from tracked events)
+    const bannerDefinitions = [
+      { id: 'otamigo-offer', title: 'Otamigo Transit & Ferry Booking (5% Off)', type: 'partner_offer' as const },
+      { id: 'join-membership', title: 'ILC Obsidian Pass Membership Banner', type: 'promo_banner' as const },
+      { id: 'resort-sponsor', title: 'Featured Partner Resort Offer', type: 'partner_offer' as const },
+    ];
+
+    for (const bDef of bannerDefinitions) {
+      const bImpressions = promoImpressionEventsInPeriod.filter(
+        (e) => e.event_properties?.promotion_id === bDef.id
+      ).length;
+
+      const bClicks = promoClickEventsInPeriod.filter((e) => {
+        if (e.event_properties?.promotion_id === bDef.id) return true;
+        if (bDef.id === 'otamigo-offer' && e.event_name === 'booking_initiated') return true;
+        return false;
+      }).length;
+
+      promoCampaigns.push({
+        id: bDef.id,
+        title: bDef.title,
+        type: bDef.type,
+        isActive: true,
+        impressions: bImpressions,
+        clicks: bClicks,
+        vouchersIssued: null,
+        vouchersRedeemed: null,
+        activeVouchers: null,
+        expiredVouchers: null,
+        redemptionRatePercent: null,
+      });
+    }
+
+    const totalVoucherRedemptionRate =
+      vouchersIssuedInPeriod > 0
+        ? Math.round((vouchersRedeemedInPeriod / vouchersIssuedInPeriod) * 1000) / 10
+        : null;
+
+    // =========================================================================
+    // E. RECENT PLATFORM ACTIVITY (Privacy-Preserving Activity Stream)
+    // =========================================================================
+    const activities: PlatformActivityItem[] = [];
+
+    const getSafeMemberLabel = (userId?: string | null): string => {
+      if (!userId) return 'Guest Viewer';
+      const u = this.findUserById(userId);
+      const card = this.getMembershipCardByUserId(userId);
+      if (u && card) {
+        return `${u.display_name} (${card.public_membership_code})`;
+      }
+      if (u) return u.display_name;
+      return 'Island Member';
+    };
+
+    // 1. Member registrations from users table
+    for (const m of members) {
+      const card = this.getMembershipCardByUserId(m.id);
+      const code = card?.public_membership_code || 'ASSIGNED';
+      activities.push({
+        id: `act-reg-${m.id}`,
+        category: 'member_registered',
+        title: 'New Member Registration',
+        summary: `Registered digital membership pass ${code}`,
+        actorDisplay: m.display_name,
+        entityId: m.id,
+        occurredAt: m.created_at,
+      });
+    }
+
+    // 2. Published videos from videos table
+    for (const v of this.data.videos) {
+      if (v.published_at) {
+        activities.push({
+          id: `act-vid-${v.id}`,
+          category: 'video_published',
+          title: 'Video Published to Mobile',
+          summary: `"${v.title}" (${v.categories.join(', ') || 'VOD'})`,
+          actorDisplay: 'Editorial Desk',
+          entityId: v.id,
+          occurredAt: v.published_at,
+        });
+      }
+    }
+
+    // 3. Voucher issuances & redemptions from member_gifts table
+    for (const mg of this.data.member_gifts) {
+      const gift = this.data.welcome_gifts.find((g) => g.id === mg.gift_id);
+      const giftTitle = gift?.title || 'Welcome Gift';
+      const memberLabel = getSafeMemberLabel(mg.user_id);
+
+      activities.push({
+        id: `act-mg-issue-${mg.id}`,
+        category: 'voucher_issued',
+        title: 'Welcome Voucher Issued',
+        summary: `${giftTitle} (${mg.redemption_code})`,
+        actorDisplay: memberLabel,
+        entityId: mg.id,
+        occurredAt: mg.issued_at,
+      });
+
+      if (mg.status === 'redeemed' && mg.redeemed_at) {
+        activities.push({
+          id: `act-mg-redeem-${mg.id}`,
+          category: 'voucher_redeemed',
+          title: 'Voucher Redeemed',
+          summary: `${giftTitle} (${mg.redemption_code})`,
+          actorDisplay: memberLabel,
+          entityId: mg.id,
+          occurredAt: mg.redeemed_at,
+        });
+      }
+    }
+
+    // 4. Member merchant feedback
+    for (const fb of this.data.feedback) {
+      activities.push({
+        id: `act-fb-${fb.id}`,
+        category: 'feedback_submitted',
+        title: 'Partner Feedback Submitted',
+        summary: `${fb.merchant_name} — ${fb.rating}/5 stars`,
+        actorDisplay: fb.user_display_name || getSafeMemberLabel(fb.user_id),
+        entityId: fb.id,
+        occurredAt: fb.created_at,
+      });
+    }
+
+    // 5. Tracked video views & promotional clicks from analytics_events
+    for (const evt of audienceEvents) {
+      if (evt.event_name === 'video_viewed') {
+        const vTitle = evt.event_properties?.video_title || evt.event_properties?.video_id || 'VOD Program';
+        activities.push({
+          id: `act-evt-${evt.id}`,
+          category: 'video_viewed',
+          title: 'Video Stream Viewed',
+          summary: `Watched "${vTitle}"`,
+          actorDisplay: getSafeMemberLabel(evt.user_id),
+          entityId: String(evt.event_properties?.video_id || evt.id),
+          occurredAt: evt.occurred_at,
+        });
+      } else if (evt.event_name === 'promotion_clicked' || evt.event_name === 'booking_initiated') {
+        const promoTitle =
+          evt.event_properties?.promotion_title ||
+          evt.event_properties?.destination ||
+          evt.event_properties?.promotion_id ||
+          'Promotional Offer';
+        activities.push({
+          id: `act-evt-${evt.id}`,
+          category: 'promotion_clicked',
+          title: evt.event_name === 'booking_initiated' ? 'Partner Booking Click' : 'Promotion Clicked',
+          summary: `Engaged with ${promoTitle}`,
+          actorDisplay: getSafeMemberLabel(evt.user_id),
+          entityId: String(evt.event_properties?.promotion_id || evt.id),
+          occurredAt: evt.occurred_at,
+        });
+      }
+    }
+
+    // Sort newest first and cap at 25 items
+    activities.sort((a, b) => new Date(b.occurredAt).getTime() - new Date(a.occurredAt).getTime());
+    const recentActivity = activities.slice(0, 25);
+
+    return {
+      period: {
+        preset,
+        aggregation,
+        startDate: new Date(startMs).toISOString(),
+        endDate: new Date(endMs).toISOString(),
+        previousStartDate: hasHistoricalData ? new Date(prevStartMs).toISOString() : null,
+        previousEndDate: hasHistoricalData ? new Date(prevEndMs).toISOString() : null,
+        earliestDataTimestamp,
+        hasHistoricalComparisonData: hasHistoricalData,
+      },
+      kpis: {
+        totalMembers: {
+          value: membersUpToEnd,
+          ...totalMembersComparison,
+          definition: 'Cumulative count of registered member accounts (excluding staff/admin accounts).',
+        },
+        monthlyActiveMembers: {
+          value: currentMonthActiveMembers,
+          ...mamComparison,
+          qualifyingActivityMonth: monthLabelStr,
+          qualifyingActivitiesList: [
+            'Account registration',
+            'Authenticated app session',
+            'Video stream playback',
+            'Promotional offer or partner booking click',
+            'Welcome gift voucher redemption',
+            'Partner feedback submission',
+          ],
+          definition: `Unique registered members with at least one recorded qualifying activity during ${monthLabelStr}.`,
+        },
+        videoViews: {
+          value: trackedVideoViewsCount,
+          ...videoViewsComparison,
+          trackedAppViews: trackedVideoViewsCount,
+          externalProviderViews: externalYoutubeViewsTotal > 0 ? externalYoutubeViewsTotal : null,
+          providerConnected: Boolean(process.env.YOUTUBE_API_KEY),
+          definition:
+            'Total recorded video playback events within the selected reporting period. Uploaded videos without tracked playbacks accurately report 0 views.',
+        },
+        promotionalEngagement: {
+          value: totalPromoEngagementInPeriod,
+          ...promoEngagementComparison,
+          promotionClicks: promoClickEventsInPeriod.length,
+          voucherClaimsOrIssuances: vouchersIssuedInPeriod,
+          voucherRedemptions: vouchersRedeemedInPeriod,
+          definition:
+            'Total recorded member promotional actions (banner/partner deal clicks + voucher redemptions) during the selected period. Voucher issuances are tracked separately.',
+        },
+      },
+      membershipGrowth: {
+        totalInPeriod: membersRegisteredInPeriod,
+        points: growthPoints,
+      },
+      contentPerformance: {
+        items: contentItems,
+        totalUploadedVideos: this.data.videos.length,
+        videosWithTrackedViews,
+        youtubeProviderNote: process.env.YOUTUBE_API_KEY
+          ? 'YouTube Data API v3 is configured.'
+          : 'CMS VOD views are tracked directly from mobile and web playback events. YouTube public feed metadata is included where available; full YouTube Analytics requires YOUTUBE_API_KEY.',
+      },
+      promotionalPerformance: {
+        totals: {
+          impressions: promoImpressionEventsInPeriod.length,
+          clicks: promoClickEventsInPeriod.length,
+          vouchersIssued: vouchersIssuedInPeriod,
+          vouchersRedeemed: vouchersRedeemedInPeriod,
+          redemptionRatePercent: totalVoucherRedemptionRate,
+        },
+        campaigns: promoCampaigns,
+      },
+      recentActivity,
+    };
   }
 }
 

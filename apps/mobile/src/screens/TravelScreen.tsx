@@ -19,6 +19,7 @@ import { ServicePill, TravelServiceType } from '../components/ServicePill';
 import { RouteSelectorCard } from '../components/RouteSelectorCard';
 import { TravelTicketCard } from '../components/TravelTicketCard';
 import { ILCButton } from '../components/ILCButton';
+import { analyticsService } from '../services/analytics';
 
 interface TravelScreenProps {
   theme: ThemeMode;
@@ -51,6 +52,11 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
   };
 
   const handleBook = (slot: string, price: string) => {
+    analyticsService.trackEvent('promotion_clicked', {
+      promotion_id: 'otamigo-offer',
+      promotion_title: `Otamigo ${query.type}: ${query.from} to ${query.to}`,
+      destination: query.to,
+    });
     onPushToast(
       'Otamigo Partner Booking',
       `${slot} (${price}) selected with your 5% ILC member discount.`

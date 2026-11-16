@@ -28,6 +28,8 @@ import {
 } from './src/components/VideoPlayerModal';
 import { YouTubePlayerModal } from './src/components/YouTubePlayerModal';
 import { YouTubeVideoItem } from '@ilc/shared';
+import { analyticsService } from './src/services/analytics';
+import { authService } from './src/services/auth';
 import {
   HUBS,
   INITIAL_CONTINUE_WATCHING,
@@ -174,6 +176,15 @@ export default function App() {
       `Your gift: ${gift.text}.`,
       'announcement'
     );
+
+    // Register or sync member session with backend CMS for real audience analytics
+    authService
+      .register(finalEmail, 'member123', finalName)
+      .catch(() => {
+        analyticsService.trackEvent('member_registered', {
+          action: isGoogle ? 'google_signup' : 'email_signup',
+        });
+      });
   };
 
   const handleUpdateWatchProgress = (videoId: string, progress: number) => {
@@ -321,9 +332,23 @@ export default function App() {
               isRegistered={reg}
               memberName={name}
               gift={gift}
-              onPlayVideo={(vid) => setActiveVideo(vid)}
+              onPlayVideo={(vid) => {
+                setActiveVideo(vid);
+                analyticsService.trackEvent('video_viewed', {
+                  video_id: vid.id,
+                  video_title: vid.t,
+                  category: vid.category,
+                });
+              }}
               onOpenRegister={() => setRegisterOpen(true)}
-              onSelectYouTubeVideo={(video) => setSelectedYouTubeVideo(video)}
+              onSelectYouTubeVideo={(video) => {
+                setSelectedYouTubeVideo(video);
+                analyticsService.trackEvent('video_viewed', {
+                  video_id: video.id,
+                  video_title: video.title,
+                  category: video.isShort ? 'YouTube Short' : 'YouTube Broadcast',
+                });
+              }}
               onPushToast={(title, msg) =>
                 pushToast(title, msg, 'announcement')
               }

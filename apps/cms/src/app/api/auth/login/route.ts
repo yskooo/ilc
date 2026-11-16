@@ -26,6 +26,16 @@ export async function POST(req: NextRequest) {
     const membership = db.getMembershipCardByUserId(user.id);
     const token = generateToken(user);
 
+    // Track member_active only for member accounts (never count admin logins as audience activity)
+    if (user.role === 'member') {
+      db.trackAnalytics(
+        'member_active',
+        { action: 'login', membership_code: membership?.public_membership_code || 'ASSIGNED' },
+        user.id,
+        60
+      );
+    }
+
     const safeUser = {
       id: user.id,
       email: user.email,

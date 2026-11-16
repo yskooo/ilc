@@ -179,6 +179,123 @@ export interface AnalyticsEvent {
   occurred_at: string;
 }
 
+export type AnalyticsDateRangePreset = '7d' | '30d' | '90d' | 'all' | 'custom';
+export type AnalyticsAggregationInterval = 'daily' | 'weekly' | 'monthly';
+
+export interface AnalyticsKpiCardData {
+  value: number;
+  previousValue: number | null;
+  changePercent: number | null;
+  trend: 'up' | 'down' | 'neutral' | 'unavailable';
+  comparisonLabel: string;
+  definition: string;
+}
+
+export interface MembershipGrowthPoint {
+  periodKey: string;
+  label: string;
+  registrations: number;
+  cumulativeMembers: number;
+}
+
+export interface ContentPerformanceItem {
+  id: string;
+  title: string;
+  source: 'cms_vod' | 'youtube';
+  status: string;
+  categories: string[];
+  publishedAt: string | null;
+  trackedViews: number;
+  uniqueViewers: number | null;
+  uniqueViewersMeasurable: boolean;
+  providerViews: number | null;
+  providerViewsLabel: string | null;
+  engagementActions: number;
+  totalMeasuredViews: number;
+}
+
+export interface PromotionalCampaignPerformance {
+  id: string;
+  title: string;
+  type: 'welcome_gift' | 'promo_banner' | 'partner_offer';
+  isActive: boolean;
+  impressions: number;
+  clicks: number;
+  vouchersIssued: number | null;
+  vouchersRedeemed: number | null;
+  activeVouchers: number | null;
+  expiredVouchers: number | null;
+  redemptionRatePercent: number | null;
+}
+
+export interface PlatformActivityItem {
+  id: string;
+  category:
+    | 'member_registered'
+    | 'video_published'
+    | 'video_viewed'
+    | 'promotion_clicked'
+    | 'voucher_issued'
+    | 'voucher_redeemed'
+    | 'feedback_submitted';
+  title: string;
+  summary: string;
+  actorDisplay: string; // Strictly privacy-safe (display name or opaque code, never email/credentials)
+  entityId: string;
+  occurredAt: string;
+}
+
+export interface AnalyticsDashboardSummary {
+  period: {
+    preset: AnalyticsDateRangePreset;
+    aggregation: AnalyticsAggregationInterval;
+    startDate: string;
+    endDate: string;
+    previousStartDate: string | null;
+    previousEndDate: string | null;
+    earliestDataTimestamp: string | null;
+    hasHistoricalComparisonData: boolean;
+  };
+  kpis: {
+    totalMembers: AnalyticsKpiCardData;
+    monthlyActiveMembers: AnalyticsKpiCardData & {
+      qualifyingActivityMonth: string;
+      qualifyingActivitiesList: string[];
+    };
+    videoViews: AnalyticsKpiCardData & {
+      trackedAppViews: number;
+      externalProviderViews: number | null;
+      providerConnected: boolean;
+    };
+    promotionalEngagement: AnalyticsKpiCardData & {
+      promotionClicks: number;
+      voucherClaimsOrIssuances: number;
+      voucherRedemptions: number;
+    };
+  };
+  membershipGrowth: {
+    totalInPeriod: number;
+    points: MembershipGrowthPoint[];
+  };
+  contentPerformance: {
+    items: ContentPerformanceItem[];
+    totalUploadedVideos: number;
+    videosWithTrackedViews: number;
+    youtubeProviderNote: string;
+  };
+  promotionalPerformance: {
+    totals: {
+      impressions: number;
+      clicks: number;
+      vouchersIssued: number;
+      vouchersRedeemed: number;
+      redemptionRatePercent: number | null;
+    };
+    campaigns: PromotionalCampaignPerformance[];
+  };
+  recentActivity: PlatformActivityItem[];
+}
+
 export interface AuthSession {
   user: UserProfile;
   token: string;

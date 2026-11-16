@@ -15,6 +15,7 @@ import {
 import { Feather } from '@expo/vector-icons';
 import { PROTOTYPE_THEMES, ThemeMode } from '../constants/prototypeTheme';
 import { RADII, SHADOWS, TYPO } from '../constants/uiTokens';
+import { analyticsService } from '../services/analytics';
 
 export interface PromoBannerItem {
   id: string;
@@ -230,6 +231,11 @@ export const PromoBannerCarousel: React.FC<PromoBannerCarouselProps> = ({
   };
 
   const handleBannerPress = (item: PromoBannerItem) => {
+    analyticsService.trackEvent('promotion_clicked', {
+      promotion_id: item.id,
+      promotion_title: item.title,
+      promotion_type: item.ctaAction,
+    });
     switch (item.ctaAction) {
       case 'membership':
         if (onOpenMembership) {
