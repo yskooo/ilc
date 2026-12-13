@@ -65,7 +65,7 @@ export function generateToken(user: UserProfile): string {
     userId: user.id,
     email: user.email,
     role: user.role,
-    exp: Math.floor(Date.now() / 1000) + 7 * 24 * 60 * 60, // 7 days
+    exp: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60, // 30 days
   };
   const base64Payload = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signature = signPayload(base64Payload);

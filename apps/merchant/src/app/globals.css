@@ -158,3 +158,14 @@ body:has(dialog[open]) { overflow:hidden }
 .shopBrand label:focus-within { outline:2px solid #06795f; }
 .shopBrand input { cursor:pointer; opacity:0; position:absolute; inset:0; width:100%; height:100%; }
 .shopBrand button { color:#9d3342; }
+
+.propertyGrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr)); gap:20px; align-items:start }
+.property summary { font-weight:700; cursor:pointer; color:var(--green) }
+.property p { margin:8px 0 }
+.propertyFields,.roomLine { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.propertyFields label { flex:1; min-width:95px }
+.propertyFields input,.roomForm input,.roomForm select { width:100%; min-width:0 }
+.roomLine { justify-content:space-between; padding:12px 0 }
+.roomForm,.stayLine { display:grid; gap:12px; border-top:1px solid var(--line); margin-top:16px; padding-top:20px }
+.stayLine p { margin:0 }
+@media(max-width:420px){ nav button { padding-inline:4px } }

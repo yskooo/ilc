@@ -1,3 +1,4 @@
+import { Counter, Stays } from '../components/Stays';
 import { Business } from '../components/LocalGuide';
 import { useFeed } from '../components/Offers';
 import { useDesktop, motion } from '../components/WebMotion';
@@ -31,6 +32,8 @@ interface TravelScreenProps {
   theme: ThemeMode;
   query: PrototypeTravelQuery;
   searched: boolean;
+  signedIn?:boolean;
+  onLogin?:()=>void;
   onListHotel?:()=>void;
   hotelsOnly?: boolean;
   onChangeQuery: (next: Partial<PrototypeTravelQuery>, resetSearch?: boolean) => void;
@@ -50,12 +53,14 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
   theme,
   query,
   searched,
-  onListHotel,
+  signedIn=false, onLogin=()=>{}, onListHotel,
   hotelsOnly = false,
   onChangeQuery,
   onSearch,
   onPushToast,
 }) => {
+  const [nights,setNights]=React.useState(1);
+  const [guests,setGuests]=React.useState(1);
   const directory=useFeed<{merchants:Business[]}>(hotelsOnly?"/merchants":null);
   const desktop = useDesktop();
   const visibleServiceTabs: TravelServiceType[] = hotelsOnly ? ['Stays'] : SERVICE_TABS;
@@ -68,21 +73,23 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
     const destination = query.to.trim();
     const matches=(directory.data?.merchants||[]).filter(m=>m.category==='Hotel / Resort' &&
       [m.name,m.city,m.province].join(' ').toLowerCase().includes(destination.toLowerCase()));
-    const book = () => {
-      void analyticsService.trackEvent('booking_initiated', { destination, check_in: query.date, partner: 'Otamigo' });
-      Linking.openURL(partnerUrl).catch(() => onPushToast('Booking', 'Could not open Otamigo. Please try again.'));
-    };
+    const valid=/^\d{4}-\d{2}-\d{2}$/.test(query.date)&&Number.isFinite(Date.parse(query.date))&&
+      new Date(query.date).toISOString().slice(0,10)===query.date&&query.date>=new Date(Date.now()+28800000).toISOString().slice(0,10);
+    const end=valid ? new Date(Date.parse(query.date)+nights*86400000).toISOString().slice(0,10) : '';
     return (
       <View style={{ gap: 14 }}>
         <Text accessibilityRole="header" style={[TYPO.h1, { color: ISLAND.ink, letterSpacing: -1 }]}>Hotels & resorts</Text>
         <View style={{gap:20, flexDirection:desktop ? 'row' : 'column'}}>
         <Image source={require('../../assets/editorial/island-cove.png')} resizeMode="cover"
-          style={[{borderRadius:21}, desktop ? {flex:1, height:308} : {width:'100%',height:144}]} />
+          style={[{borderRadius:21}, desktop ? {flex:1, height:438} : {width:'100%',height:144}]} />
         <View style={[{gap:14},desktop && {flex:1}]}>
         <RouteSelectorCard theme={theme} serviceType="Stays" from="" to={query.to} date={query.date}
           onChangeFrom={() => {}} onChangeTo={to => onChangeQuery({ to }, true)}
           onChangeDate={date => onChangeQuery({ date }, true)} />
+        <Counter label="Nights" value={nights} limit={30} change={setNights}/>
+        <Counter label="Guests" value={guests} limit={50} change={setGuests}/>
         <Pressable accessibilityRole="button" onPress={() => {
+          if (!valid) return onPushToast('Bookings','Choose a valid check-in date from today onward.');
           if (!destination || !query.date) return onPushToast('Bookings', 'Choose a destination and a check-in date.');
           onSearch();
         }} {...motion('pill')} style={styles.book}>
@@ -91,26 +98,10 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
         </Pressable>
         </View>
         </View>
-        {searched && (
-          <>
-            <Text style={[TYPO.h2, { color: ISLAND.ink }]}>{destination} · {formatILCDate(query.date)}</Text>
-            {directory.status}
-            {matches.map(hotel=><View key={hotel.id} style={{padding:20,gap:10,borderRadius:22,backgroundColor:'white'}}>
-              {hotel.logo && <Image source={{uri:hotel.logo}} style={{width:56,height:56,borderRadius:16}}/>}
-              <Text style={[TYPO.h2,{color:ISLAND.ink}]}>{hotel.name}</Text>
-              <Text style={TYPO.body}>{hotel.city} · {hotel.description}</Text>
-              {hotel.website && <Pressable accessibilityRole="link" onPress={()=>Linking.openURL(hotel.website!).catch(()=>onPushToast('Hotels','Unable to open hotel website.'))}>
-                <Text style={[TYPO.bodyBold,{color:ISLAND.green,paddingVertical:12}]}>Check with the hotel ↗</Text>
-              </Pressable>}
-            </View>)}
-            {directory.data && !matches.length && <Text style={[TYPO.body,{color:ISLAND.muted}]}>No approved hotel listings here yet.</Text>}
-            <Text style={[TYPO.body, { color: ISLAND.muted }]}>Enter your destination and dates on Otamigo to check live prices, availability and complete your booking.</Text>
-            <Pressable accessibilityRole="link" onPress={book} {...motion('pill')} style={styles.book}>
-              <Text style={[TYPO.h3, { color: 'white' }]}>Continue to Otamigo</Text>
-              <Feather name="external-link" size={18} color="white" />
-            </Pressable>
-          </>
-        )}
+        {searched && directory.status}
+        {searched && directory.data && !matches.length && <Text style={[TYPO.body,{color:ISLAND.muted}]}>No approved hotels here yet.</Text>}
+        <Stays key={signedIn?'member':'guest'} signedIn={signedIn} onLogin={onLogin} start={query.date} end={end} nights={nights} guests={guests}
+          hotels={matches} searched={searched && valid}/>
         {onListHotel && <Pressable {...motion('tile')} accessibilityRole="button" onPress={onListHotel}
           style={{backgroundColor:ISLAND.mint,padding:20,borderRadius:22,gap:8}}>
           <Feather name="briefcase" color={ISLAND.green} size={25}/>

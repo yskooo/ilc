@@ -1,3 +1,5 @@
+import { remember, restoreViewer } from './src/services/viewerSession';
+import { api } from './src/services/api';
 import { installSounds } from './src/services/sound';
 import { listenForAlerts } from './src/services/notifications';
 import { WebMotion, useDesktop } from './src/components/WebMotion';
@@ -13,14 +15,14 @@ import { ExploreScreen } from './src/screens/ExploreScreen';
 import { MerchantsScreen } from './src/screens/MerchantsScreen';
 import { MerchantApplication } from './src/screens/PartnersScreen';
 import { analyticsService } from './src/services/analytics';
-import { DigitalCard, ProfileScreen } from './src/screens/ProfileScreen';
+import { DigitalCard, ProfileScreen, AccountScreen } from './src/screens/ProfileScreen';
 import { WelcomeScreen } from './src/screens/WelcomeScreen';
 import { TravelScreen } from './src/screens/TravelScreen';
 import { PrototypeTab, PrototypeTravelQuery } from './src/constants/prototypeTheme';
 import { ISLAND, TYPO } from './src/constants/uiTokens';
 import { authService, AuthResponse } from './src/services/auth';
 
-type Overlay = { kind: 'welcome' | 'login' | 'application' } | { kind: 'card'; offer?: MerchantOffer };
+type Overlay = { kind: 'welcome' | 'login' | 'profile' | 'application' } | { kind: 'card'; offer?: MerchantOffer };
 
 export default function App() {
   useEffect(installSounds,[]);
@@ -39,11 +41,29 @@ export default function App() {
   const [travelSearched, setTravelSearched] = useState(false);
   const scroll = useRef<ScrollView>(null);
 
+  const [restoring,setRestoring]=useState(true);
+  useEffect(()=>{
+    let active=true;
+    api.onExpired=()=>{
+      setMember(null);void remember(null);setOverlay({kind:'login'});
+      setNotice('Your session expired. Please sign in again.');
+    };
+    restoreViewer().then(account=>{
+      if(!active||!account)return;
+      api.setToken(account.token);setMember(account);
+      setOverlay(current=>current?.kind==='welcome'?null:current);
+    }).catch(()=>{}).finally(()=>{if(active)setRestoring(false);});
+    return ()=>{active=false;api.onExpired=undefined;};
+  },[]);
+  function logout(){
+    void remember(null);setMember(null);setOverlay(null);
+    void authService.logout().catch(()=>setNotice('Signed out on this device.'));
+  }
+
   const [alertId,setAlertId] = useState<string>();
   useEffect(()=>listenForAlerts(id=>{
     setAlertId(id);
-    setOverlay(null);
-    setTab('rewards');
+    setOverlay({kind:'profile'});
     scroll.current?.scrollTo({y:0,animated:false});
   }),[]);
 
@@ -61,7 +81,7 @@ export default function App() {
   }, [member, tab, overlay]);
 
   function openAccount() {
-    if (member) select('rewards');
+    if (member) setOverlay({kind:'profile'});
     else setOverlay({ kind: 'login' });
   }
 
@@ -89,7 +109,8 @@ export default function App() {
     return () => clearTimeout(id);
   }, [notice]);
 
-  const name = member?.user.display_name?.split(' ')[0];
+  if(restoring)return <SafeAreaView style={[styles.outer,{justifyContent:'center'}]}><Text style={TYPO.h3}>Island Living</Text></SafeAreaView>;
+  const name = member ? member.user.display_name?.split(' ')[0] || 'Profile' : undefined;
   return (
     <SafeAreaView style={styles.outer}>
       <WebMotion />
@@ -98,11 +119,21 @@ export default function App() {
         {overlay && (overlay.kind === 'welcome' || overlay.kind === 'login' || (overlay.kind === 'card' && !member)) ? (
           <WelcomeScreen welcome={overlay.kind === 'welcome'} onDismiss={close} onSuccess={data => {
             setMember(data);
+            void remember(data.token);
             if (overlay.kind === 'card') showCard(overlay.offer, data);
             else setOverlay(null);
           }} />
         ) : overlay?.kind === 'card' && member ? (
           <DigitalCard member={member} offer={overlay.offer} close={close} />
+        ) : overlay?.kind === 'profile' ? (
+          <>
+            <Pressable onPress={()=>{setAlertId(undefined);close();}} accessibilityRole="button" style={styles.back}>
+              <Ionicons name="chevron-back" size={22} color={ISLAND.green}/><Text style={[TYPO.h3,{color:ISLAND.green}]}>Back</Text>
+            </Pressable>
+            <ScrollView contentContainerStyle={styles.content}>
+              <AccountScreen member={member} alertId={alertId} onLogin={()=>setOverlay({kind:'login'})} onLogout={logout}/>
+            </ScrollView>
+          </>
         ) : overlay?.kind === 'application' ? (
           <>
             <Pressable style={styles.back} accessibilityRole="button" onPress={close}>
@@ -115,25 +146,21 @@ export default function App() {
           </>
         ) : (
           <>
-            {desktop && <Header name={name} onHome={() => select('explore')} onAccount={openAccount}
+            {desktop && <Header onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount}
               navigation={{current:tab, select, card:() => showCard()}}
               onSearch={() => { if (tab !== 'explore') select('explore'); setSearch(true); }} />}
             {tab === 'explore' ? (
-              <ExploreScreen search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
+              <ExploreScreen onProfile={()=>setOverlay({kind:'profile'})} search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
                 onOpenPartners={(query = '') => { setMerchantSearch(query); select('partners'); }} onOpenMembership={() => select('rewards')}
                 member={member} onApply={()=>setOverlay({kind:'application'})} onOpenBookings={() => select('bookings')} />
             ) : (
               <>
-                {!desktop && <Header name={name} onHome={() => select('explore')} onAccount={openAccount} />}
+                {!desktop && <Header onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount} />}
                 <ScrollView ref={scroll} style={styles.body} contentContainerStyle={[styles.content, desktop && styles.page]}
                   keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                   {tab === 'partners' && <MerchantsScreen initialSearch={merchantSearch} showCard={showCard} apply={() => setOverlay({ kind: 'application' })} />}
-                  {tab === 'rewards' && <ProfileScreen alertId={alertId} member={member} refresh={reset} showCard={showCard}
-                    onLogin={openAccount} onLogout={() => {
-                      setMember(null);
-                      void authService.logout().catch(() => setNotice('Signed out of this app.'));
-                    }} />}
-                  {tab === 'bookings' && <TravelScreen theme="light" hotelsOnly onListHotel={()=>setOverlay({kind:'application'})} query={travelQuery} searched={travelSearched}
+                  {tab === 'rewards' && <ProfileScreen member={member} refresh={reset} showCard={showCard} onLogin={openAccount} />}
+                  {tab === 'bookings' && <TravelScreen signedIn={!!member} onLogin={openAccount} theme="light" hotelsOnly onListHotel={()=>setOverlay({kind:'application'})} query={travelQuery} searched={travelSearched}
                     onChangeQuery={(changes, clear) => {
                       setTravelQuery(value => ({ ...value, ...changes }));
                       if (clear) setTravelSearched(false);

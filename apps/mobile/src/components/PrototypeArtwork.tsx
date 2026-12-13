@@ -202,7 +202,7 @@ export const PrototypeQrCode: React.FC<PrototypeQrCodeProps> = ({
         }
       }
     }
-    const svgHtml = `<svg viewBox="0 0 ${matrix.length} ${matrix.length}" shape-rendering="crispEdges" fill="#10252B" aria-label="Member QR code" style="width:100%;height:100%;display:block">${rects}</svg>`;
+    const svgHtml = `<svg viewBox="0 0 ${matrix.length} ${matrix.length}" shape-rendering="crispEdges" fill="#10252B" aria-label="${seed.startsWith('ILC-TEST-')?'Simulation QR code':'Member QR code'}" style="width:100%;height:100%;display:block">${rects}</svg>`;
     return (
       <View style={boxStyle}>
         {React.createElement('div', {

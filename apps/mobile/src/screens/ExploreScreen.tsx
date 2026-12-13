@@ -40,6 +40,7 @@ interface ExploreScreenProps {
   theme: ThemeMode;
   reset: number;
   name?: string;
+  onProfile:()=>void;
   onAccount: () => void;
   onOpenPartners: (query?: string) => void;
   onOpenMembership: () => void;
@@ -49,7 +50,7 @@ interface ExploreScreenProps {
 }
 
 export function ExploreScreen({
-  member, onApply, search, onSearchHandled, theme, reset, name, onAccount, onOpenPartners, onOpenMembership, onOpenBookings,
+  member, onProfile, onApply, search, onSearchHandled, theme, reset, name, onAccount, onOpenPartners, onOpenMembership, onOpenBookings,
 }: ExploreScreenProps) {
   const color = CHANNEL[theme];
   const { width: viewport, fontScale } = useWindowDimensions();
@@ -159,7 +160,7 @@ export function ExploreScreen({
         style={collection || player ? styles.hidden : styles.screen}
         contentContainerStyle={desktop ? { paddingBottom: 64 } : styles.content}
         refreshControl={<RefreshControl refreshing={loading && refresh > 0} onRefresh={() => setRefresh(n => n + 1)} />}>
-        {!desktop && <Header name={name} onHome={() => home.current?.scrollTo({ y: 0 })} onAccount={onAccount}
+        {!desktop && <Header onProfile={onProfile} name={name} onHome={() => home.current?.scrollTo({ y: 0 })} onAccount={onAccount}
           onSearch={() => setCollection({ kind: 'search' })} />}
         <BusinessSpotlight pick={featured[0] || videos[0]} onPlay={play} refresh={refresh + reset} visible={!collection && !player}
           openHotels={onOpenBookings} openMerchants={onOpenPartners} />

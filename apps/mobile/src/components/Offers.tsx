@@ -7,7 +7,8 @@ import { ISLAND, TYPO } from '../constants/uiTokens';
 import { api } from '../services/api';
 
 export function useFeed<T>(url: string | null, refresh = 0) {
-  const [data, setData] = useState<T>();
+  const [response, setResponse] = useState<{url:string;value:T}>();
+  const data=response?.url===url?response?.value:undefined;
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
   useEffect(() => {
@@ -19,9 +20,9 @@ export function useFeed<T>(url: string | null, refresh = 0) {
   useEffect(() => {
     let current = true;
     setError(false);
-    if (!url) { setData(undefined); return; }
+    if (!url) { setResponse(undefined); return; }
     api.fetch<T>(url).then(value => {
-      if (current) setData(value);
+      if (current) setResponse({url,value});
     }).catch(() => {
       if (current) setError(true);
     });

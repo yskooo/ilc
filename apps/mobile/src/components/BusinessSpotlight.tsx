@@ -40,7 +40,7 @@ export function BusinessSpotlight({ pick, onPlay, refresh, visible, openMerchant
     id: offer.id, logo:offer.merchant_logo || undefined, brand: offer.merchant_name, benefit: offer.discount_label, city: offer.city,
     title: offer.title, action: 'View offer', photo: offer.promotion_image_url, open: () => openMerchants(offer.title),
   }));
-  slides.push({ id: 'otamigo-stays', brand: 'Otamigo', title: 'Find your island stay', action: 'Explore hotels', open: openHotels });
+  slides.push({ id: 'otamigo-stays', brand: 'Island Living · Bacolod', title: 'Find your island stay', action: 'Explore hotels', open: openHotels });
   for (const merchant of directory.data?.merchants || []) {
     if (!offers.some(offer => offer.merchant_name === merchant.name)) slides.push({
       id: merchant.id, logo:merchant.logo, brand: [merchant.category, merchant.city].filter(Boolean).join(' · '),

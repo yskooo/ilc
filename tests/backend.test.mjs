@@ -260,3 +260,52 @@ describe('Browser alerts', () => {
     assert.ok(!Buffer.from(payload.body).includes('private test'));
   });
 });
+
+describe('Hotel pilot',()=>{
+  async function setup(){
+    const {readFileSync}=await import('node:fs');
+    const {transformSync}=await import('esbuild');
+    const source=readFileSync(new URL('../apps/cms/src/lib/stays.ts',import.meta.url),'utf8');
+    const {code}=transformSync(source,{loader:'ts',format:'esm'});
+    const {mutateStay,available,state}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+    const data={rooms:[],bookings:[]};
+    const hotels=['A','B'].map(id=>({id,business_category:'Hotel / Resort',merchant_user_id:id,business_name:id}));
+    const owner={role:'merchant',id:'A'},guest={role:'member',id:'G'};
+    const act=(actor,body)=>mutateStay(data,actor,hotels,body);
+    const save={action:'save',name:'Suite',units:1,rate:1800,capacity:2,closed:[],active:true};
+    const room=act(owner,save);
+    const pay={action:'simulate',room:room.id,guests:2,start:'2099-05-01',end:'2099-05-03',rate:1800};
+    return {room,pay,act,save,owner,guest,data,available,state};
+  }
+  it('prices each night server-side, prevents overbooking, and releases cancelled inventory',async()=>{
+    const {room,pay,act,save,owner,guest,data,available}=await setup();
+    assert.throws(()=>act(guest,{...pay,rate:1}));
+    assert.throws(()=>act(guest,{...pay,guests:3}));
+    assert.throws(()=>act(guest,{...pay,end:pay.start}));
+    const booking=act(guest,{...pay,total:1});
+    assert.equal(booking.total,3600);
+    assert.equal(available(data,room,'2099-05-03','2099-05-05'),1);
+    assert.throws(()=>act({...guest,id:'X'},{...pay,start:'2099-05-02'}));
+    assert.throws(()=>act(owner,{...save,room:room.id,closed:['2099-05-02']}));
+    assert.throws(()=>act({...owner,id:'B'},{action:'confirm',id:booking.id}));
+    assert.throws(()=>act({...owner,id:'B'},{...save,room:room.id}));
+    act(owner,{action:'confirm',id:booking.id});
+    assert.equal(booking.status,'confirmed');
+    assert.throws(()=>act({...guest,id:'X'},{action:'cancel',id:booking.id}));
+    act(guest,{action:'cancel',id:booking.id});
+    assert.equal(available(data,room,pay.start,pay.end),1);
+  });
+  it('enforces closed nights and expired holds',async()=>{
+    const {room,pay,act,owner,guest,save,state}=await setup();
+    const booking=act(guest,pay);
+    booking.created-=1800001;
+    assert.equal(state(booking),'expired');
+    assert.throws(()=>act(owner,{action:'confirm',id:booking.id}));
+    act(owner,{...save,room:room.id,closed:[pay.start]});
+    assert.throws(()=>act(guest,pay));
+    act(owner,{...save,room:room.id});
+    const next=act(guest,pay);
+    act(owner,{action:'decline',id:next.id});
+    assert.equal(next.status,'declined');
+  });
+});

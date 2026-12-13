@@ -1,3 +1,4 @@
+import { mutateStay, type StayData } from './stays';
 import editorial from '../../data/editorial.json';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'fs';
@@ -46,6 +47,8 @@ import {
 } from '@ilc/shared';
 
 interface DatabaseSchema {
+  stay_inventory?:StayData;
+  merchant_pins?:{id:string;lat:number;lng:number}[];
   users: Array<UserProfile & { password_hash: string }>;
   membership_cards: MembershipCard[];
   videos: Video[];
@@ -1357,6 +1360,24 @@ class DatabaseManager {
     });
     this.saveData(this.data);
     return app;
+  }
+
+  pin(id:string) { return this.data.merchant_pins?.find(p=>p.id===id); }
+
+  savePin(id:string,lat:number,lng:number) {
+    if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>85||Math.abs(lng)>180) throw Error('Enter valid coordinates.');
+    this.data.merchant_pins=[...(this.data.merchant_pins||[]).filter(p=>p.id!==id),{id,lat,lng}];
+    this.saveData(this.data);
+  }
+
+  stays():StayData { return this.data.stay_inventory || {rooms:[],bookings:[]}; }
+
+  updateStay(user:UserProfile,hotels:PartnerApplication[],body:Record<string,unknown>) {
+    const inventory=this.stays();
+    const result=mutateStay(inventory,user,hotels,body);
+    this.data.stay_inventory=inventory;
+    this.saveData(this.data);
+    return result;
   }
 
   getPartnerApplications(filters?: {

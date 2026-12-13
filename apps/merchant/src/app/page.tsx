@@ -1,5 +1,6 @@
 'use client';
 
+import { PropertyPanel, type Management } from './PropertyPanel';
 import { formatILCDate } from '@ilc/shared';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { MerchantOffer, MerchantOfferType, MerchantRedemption, MerchantScanResult, UserProfile } from '@ilc/shared';
@@ -10,7 +11,7 @@ const initialSummary: Summary = { totalRedemptions: 0, totalPointsAwarded: 0, un
 async function request<T>(path: string, token: string, options: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...options,
-    credentials: 'omit',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(options.headers || {}) },
   });
   const data = await response.json();
@@ -112,6 +113,7 @@ function Scanner({ onRead, cancel, onError }: {onRead: (value: string) => void; 
 }
 
 export default function MerchantPortal() {
+  const [property,setProperty]=useState<Management>();
   const [token, setToken] = useState('');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [email, setEmail] = useState('');
@@ -132,6 +134,8 @@ export default function MerchantPortal() {
   const [notice, setNotice] = useState('');
 
   const load = async (activeToken = token) => {
+    const management=await request<Management>('/stays?view=manage',activeToken).catch(()=>undefined);
+    setProperty(management);
     const [offersData, ledgerData] = await Promise.all([
       request<{ offers: MerchantOffer[] }>('/merchant/offers?include_inactive=true', activeToken),
       request<{ redemptions: MerchantRedemption[]; summary: Summary }>('/merchant/redemptions', activeToken),
@@ -141,18 +145,25 @@ export default function MerchantPortal() {
   };
 
   useEffect(() => {
-    const saved = window.sessionStorage.getItem('ilc_merchant_token');
-    const savedUser = window.sessionStorage.getItem('ilc_merchant_user');
-    if (saved && savedUser) { setToken(saved); setUser(JSON.parse(savedUser)); load(saved).catch(() => signOut()); }
+    let active=true;
+    request<{user:UserProfile|null}>('/auth/session','').then(({user})=>{
+      if (active && user?.role==='merchant') { setUser(user); return load(''); }
+    }).catch(()=>{if(active)setError('Could not restore your dashboard. Please sign in.');});
+    return ()=>{active=false;};
   }, []);
 
-  const signOut = () => { window.sessionStorage.removeItem('ilc_merchant_token'); window.sessionStorage.removeItem('ilc_merchant_user'); setToken(''); setUser(null); setOffers([]); setMember(null); setRedemptions([]); setSummary(initialSummary); setCode(''); setSelectedOffer(''); setSection('Overview'); setPassword(''); setEmail(''); setPhoto(''); setDescription(''); setOfferTitle(''); setOfferBadge(''); setOfferCity(''); setError(''); setNotice(''); setCamera(false); };
+  const signOut = async () => {
+    try { await request('/auth/session','',{method:'POST'}); }
+    catch { setError('Sign out failed. Please retry.'); return; }
+    setProperty(undefined); window.sessionStorage.removeItem('ilc_merchant_token'); window.sessionStorage.removeItem('ilc_merchant_user'); setToken(''); setUser(null); setOffers([]); setMember(null); setRedemptions([]); setSummary(initialSummary); setCode(''); setSelectedOffer(''); setSection('Overview'); setPassword(''); setEmail(''); setPhoto(''); setDescription(''); setOfferTitle(''); setOfferBadge(''); setOfferCity(''); setError(''); setNotice(''); setCamera(false); };
   const login = async (event: FormEvent) => {
     event.preventDefault(); setError('');
     try {
       const data = await request<{ token: string; user: UserProfile }>('/auth/login', '', { method: 'POST', body: JSON.stringify({ email, password }) });
-      if (data.user.role !== 'merchant') throw new Error('This portal is for approved merchant partners only.');
-      window.sessionStorage.setItem('ilc_merchant_token', data.token); window.sessionStorage.setItem('ilc_merchant_user', JSON.stringify(data.user));
+      if (data.user.role !== 'merchant') {
+        await request('/auth/session','',{method:'POST'});
+        throw new Error('This portal is for approved merchant partners only.');
+      }
       setPassword(''); setToken(data.token); setUser(data.user); await load(data.token);
     } catch (err: any) { setError(err.message); }
   };
@@ -196,7 +207,7 @@ export default function MerchantPortal() {
   };
 
   const activeOffers = offers.filter(item => item.is_active);
-  const [section, setSection] = useState<'Overview' | 'Offers' | 'Activity'>('Overview');
+  const [section, setSection] = useState<'Overview' | 'Offers' | 'Activity' | 'Hotel'>('Overview');
   const [photo, setPhoto] = useState('');
   const [description, setDescription] = useState('');
   const [filter, setFilter] = useState<'All' | 'Live' | 'Paused'>('All');
@@ -292,7 +303,6 @@ export default function MerchantPortal() {
     await request('/merchant/logo',token,{method:'PUT',body:JSON.stringify({logo})});
     const account = {...user,avatar_url:logo};
     setUser(account);
-    window.sessionStorage.setItem('ilc_merchant_user',JSON.stringify(account));
     setNotice(logo ? 'Logo saved to your listing and offers.' : 'Logo removed.');
   }
   const stats = [
@@ -307,7 +317,7 @@ export default function MerchantPortal() {
       <header className="header"><div className="wrap nav">
         <div className="identity">{logo}<span>Merchants</span></div>
         <nav aria-label="Dashboard">
-          {(['Overview', 'Offers', 'Activity'] as const).map(label =>
+          {(['Overview', 'Offers', 'Activity', ...(property?.hotel ? ['Hotel'] as const : [])] as const).map(label =>
             <button key={label} className={section === label ? 'current' : ''} aria-current={section === label ? 'page' : undefined}
               onClick={() => switchTo(label)}>{label}</button>)}
         </nav>
@@ -327,15 +337,20 @@ export default function MerchantPortal() {
         </div>}
         <div className="headline">
           <div><p className="eyebrow"><Icon name="shop" />{section === 'Overview' ? 'Merchant dashboard' : shop}</p>
-            <h1>{section === 'Overview' ? shop : section === 'Offers' ? 'Your offers' : 'Member activity'}</h1></div>
+            <h1>{section === 'Overview' ? shop : section === 'Offers' ? 'Your offers' : section==='Hotel'?'Rooms & bookings':'Member activity'}</h1></div>
           <div className="buttons">
             <button aria-label="Refresh dashboard" disabled={pending} className="square" onClick={() => act(() => load())}><Icon name="refresh" /></button>
-            <button className="primary" onClick={newOffer}><Icon name="plus" /> New offer</button>
+            {section!=='Hotel' && <button className="primary" onClick={newOffer}><Icon name="plus" /> New offer</button>}
           </div>
         </div>
 
         {notice && <div role="status" className="notice">{notice}</div>}
         {error && <div role="alert" className="error">{error}</div>}
+        {property && (section==='Overview' || section==='Hotel') && <PropertyPanel management={property} overview={section==='Overview'} pending={pending}
+          save={async body=>{
+            await request('/stays',token,{method:'POST',body:JSON.stringify(body)});
+            await load();
+          }} />}
         {section === 'Overview' && (
           <>
             <section className="stats" aria-label="All-time performance">
@@ -393,7 +408,7 @@ export default function MerchantPortal() {
             {!matching.length && <p className="empty">No offers in this view.</p>}
           </section>
         )}
-        {section !== 'Offers' && (
+        {section !== 'Hotel' && section !== 'Offers' && (
           <section className="panel ledger">
             <div className="panelHeading"><h2>{section === 'Overview' ? 'Recent visits' : 'All visits'}</h2>
               {section === 'Overview' && <button className="text" onClick={() => switchTo('Activity')}>See all <Icon name="arrow" /></button>}

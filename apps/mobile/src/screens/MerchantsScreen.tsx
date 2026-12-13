@@ -1,3 +1,4 @@
+import {BusinessMap} from '../components/BusinessMap';
 import { useDesktop, motion } from '../components/WebMotion';
 import React, { useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
@@ -65,13 +66,16 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
       {directory.status}
       {results.length > 0 && <Text style={styles.sub}>Local businesses</Text>}
       {results.map(m => (
-        <View key={m.id} style={styles.listing}>
+        <View key={m.id} style={[styles.listing,{flexDirection:'column'}]}>
+          <View style={{flexDirection:'row',gap:12}}>
           {m.logo ? <Image source={{uri:m.logo}} style={{width:50,height:50,borderRadius:13}} /> : <Ionicons name="storefront-outline" size={25} color={ISLAND.blue} />}
           <View style={{ flex: 1, gap: 5 }}>
             <Text style={[TYPO.h3, { color: ISLAND.ink }]}>{m.name}</Text>
             <Text style={styles.caption}>{[m.category, m.city, m.province].filter(Boolean).join(' · ')}</Text>
             {!!m.description && <Text style={styles.caption}>{m.description}</Text>}
           </View>
+          </View>
+          <BusinessMap place={m}/>
         </View>
       ))}
       </View>

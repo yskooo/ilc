@@ -85,19 +85,41 @@ function Wallet({ member, showCard, refresh }: Pick<Props, 'showCard' | 'refresh
   );
 }
 
-export function ProfileScreen({ alertId, member, onLogin, onLogout, showCard, refresh }: Props) {
-  const desktop = useDesktop();
+export function AccountScreen({member,alertId,onLogout,onLogin}:Pick<Props,'member'|'alertId'|'onLogout'|'onLogin'>) {
   const [sounds,setSounds]=React.useState(soundsEnabled);
+  return <View style={styles.stack}>
+    <Text accessibilityRole="header" style={styles.title}>Profile</Text>
+    <View style={[styles.block,styles.top]}>
+      <Ionicons name="person-circle" size={46} color={ISLAND.green}/>
+      <View style={{flex:1}}>
+        <Text style={[TYPO.h3,{color:ISLAND.ink}]}>{member?.user.display_name||'Guest'}</Text>
+        {member && <Text style={styles.caption}>{member.user.email}</Text>}
+      </View>
+    </View>
+    <Text style={[TYPO.h3,{color:ISLAND.ink}]}>Notifications</Text>
+    <Inbox key={member?.user.id||'guest'} alertId={alertId} signedIn={!!member} />
+      <Pressable accessibilityRole="switch" accessibilityState={{checked:sounds}} onPress={()=>{changeSounds(!sounds);setSounds(!sounds);}}
+        style={[styles.top,{backgroundColor:'white',padding:16,borderRadius:18}]}>
+        <Ionicons name={sounds?'volume-medium-outline':'volume-mute-outline'} size={23} color={ISLAND.green}/>
+        <Text style={[TYPO.bodyBold,{flex:1,color:ISLAND.ink}]}>Sound effects</Text>
+        <Text style={styles.link}>{sounds?'On':'Off'}</Text>
+      </Pressable>
+
+    <Pressable accessibilityRole="button" onPress={member?onLogout:onLogin} style={styles.join}>
+      <Text style={styles.link}>{member?'Sign out':'Sign in'}</Text>
+    </Pressable>
+  </View>;
+}
+
+export function ProfileScreen({ member, onLogin, showCard, refresh }: Omit<Props,'onLogout'|'alertId'>) {
+  const desktop = useDesktop();
   const promotions = useFeed<{ offers: MerchantOffer[] }>('/merchant/offers', refresh);
   return (
     <View style={styles.stack}>
       <View style={styles.top}>
         <Text accessibilityRole="header" style={styles.title}>Rewards</Text>
-        {member && <Pressable accessibilityRole="button" style={styles.action} onPress={onLogout}>
-          <Text style={styles.link}>Sign out</Text>
-        </Pressable>}
+
       </View>
-      {!!alertId && <Inbox key={alertId} alertId={alertId} signedIn={!!member} />}
       <View style={desktop ? {flexDirection:'row', gap:36} : styles.stack}>
       <View style={[styles.stack, desktop && {flex:1}]}>
       <GiftSheet key={member?.user.id || "guest"} member={member} refresh={refresh} onLogin={onLogin} />
@@ -112,13 +134,6 @@ export function ProfileScreen({ alertId, member, onLogin, onLogout, showCard, re
       )}
       </View>
       <View style={[styles.stack, desktop && {flex:1}]}>
-      {!alertId && <Inbox key={member?.user.id} signedIn={!!member} />}
-      <Pressable accessibilityRole="switch" accessibilityState={{checked:sounds}} onPress={()=>{changeSounds(!sounds);setSounds(!sounds);}}
-        style={[styles.top,{backgroundColor:'white',padding:16,borderRadius:18}]}>
-        <Ionicons name={sounds?'volume-medium-outline':'volume-mute-outline'} size={23} color={ISLAND.green}/>
-        <Text style={[TYPO.bodyBold,{flex:1,color:ISLAND.ink}]}>Sound effects</Text>
-        <Text style={styles.link}>{sounds?'On':'Off'}</Text>
-      </Pressable>
       <Text style={styles.label}>Member offers</Text>
       {promotions.status}
       {promotions.data && !promotions.data.offers.length && <Text style={styles.caption}>No active offers right now.</Text>}

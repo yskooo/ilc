@@ -5,7 +5,7 @@ import { ISLAND, TYPO } from '../constants/uiTokens';
 import { useFeed } from './Offers';
 import { motion, useDesktop } from './WebMotion';
 
-export type Business = {id:string;name:string;description:string;city:string;province:string;category:string;logo?:string;website?:string};
+export type Business = {pin?:{lat:number;lng:number};id:string;name:string;description:string;city:string;province:string;category:string;logo?:string;website?:string};
 const local = (m:Business)=>/\bbacolod\b/i.test(m.city);
 
 export function LocalGuide({open,apply,hotels,refresh}:{

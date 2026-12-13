@@ -8,6 +8,7 @@ const DEFAULT_URL =
 export const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || (__DEV__ ? DEFAULT_URL : 'https://ilc-admin.pages.dev/api');
 
 class ApiClient {
+  onExpired?:()=>void;
   private token: string | null = null;
 
   setToken(token: string | null) {
@@ -19,6 +20,7 @@ class ApiClient {
   }
 
   async fetch<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+    const session=this.token;
     const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
@@ -42,6 +44,10 @@ class ApiClient {
 
       const data = await response.json();
 
+      if(response.status===401 && session && session===this.token && !endpoint.startsWith('/auth/')){
+        this.token=null;
+        this.onExpired?.();
+      }
       if (!response.ok) {
         throw new Error(data.error || `Request failed with status ${response.status}`);
       }

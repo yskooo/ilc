@@ -9,11 +9,12 @@ interface Props {
   navigation?: { current: PrototypeTab; select: (key: PrototypeTab) => void; card: () => void };
   name?: string;
   onHome: () => void;
+  onProfile?:()=>void;
   onAccount: () => void;
   onSearch?: () => void;
 }
 
-export function Header({ navigation, name, onHome, onAccount, onSearch }: Props) {
+export function Header({ navigation, onProfile, name, onHome, onAccount, onSearch }: Props) {
   return (
     <View style={styles.header}>
       <View style={[styles.row, navigation && { minHeight: 76 }]}>
@@ -38,8 +39,11 @@ export function Header({ navigation, name, onHome, onAccount, onSearch }: Props)
         {onSearch && <Pressable accessibilityRole="button" accessibilityLabel="Search videos" {...motion('control')} onPress={onSearch} style={styles.search}>
           <Ionicons name="search-outline" size={23} color={ISLAND.ink} />
         </Pressable>}
-        <Pressable accessibilityRole="button" {...motion('pill')} onPress={onAccount} style={styles.account}>
-          <Ionicons name="person-outline" color="white" size={17} />
+        {!name && onProfile && <Pressable {...motion('control')} accessibilityRole="button" accessibilityLabel="Open profile" onPress={onProfile} style={styles.search}>
+          <Ionicons name="person-circle-outline" color={ISLAND.green} size={26}/>
+        </Pressable>}
+        <Pressable accessibilityRole="button" {...motion('pill')} accessibilityLabel={name?'Open profile':'Sign in'} onPress={onAccount} style={styles.account}>
+          {!!name && <Ionicons name="person-outline" color="white" size={17} />}
           <Text style={styles.name} numberOfLines={1}>{name || 'Sign in'}</Text>
         </Pressable>
         </View>
@@ -56,7 +60,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
   search: { borderRadius:22, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
   row: { alignSelf:"center", width:"100%", maxWidth:1264, minHeight:64, paddingHorizontal:16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  logo: { width: 119, height: 46 },
+  logo: { flexShrink:1, width: 115, height: 46 },
   account: { maxWidth:170, backgroundColor:ISLAND.green, borderRadius:24, paddingHorizontal:14, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minHeight: 44, flexShrink: 1, gap: 6 },
   name: { ...TYPO.bodyBold, fontSize:14, color: 'white', flexShrink: 1 },
 
