@@ -151,3 +151,10 @@ body:has(dialog[open]) { overflow:hidden }
 }
 @media(max-width:360px){.statIcon { display:none }.pair { grid-template-columns:1fr }}
 @media(prefers-reduced-motion:reduce){button { transition:none }}
+
+.shopBrand { display:flex; align-items:center; gap:14px; margin:8px 0 20px; }
+.shopBrand img,.shopBrand span { display:grid; place-items:center; width:60px; height:60px; border-radius:17px; background:white; color:#075645; font-size:24px; font-weight:700; box-shadow:0 0 0 1px #d7e6df; }
+.shopBrand label,.shopBrand button { position:relative; cursor:pointer; font-weight:600; font-size:14px; color:#00664d; background:none; border:0; padding:12px 0; }
+.shopBrand label:focus-within { outline:2px solid #06795f; }
+.shopBrand input { cursor:pointer; opacity:0; position:absolute; inset:0; width:100%; height:100%; }
+.shopBrand button { color:#9d3342; }

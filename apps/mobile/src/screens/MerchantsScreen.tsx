@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MerchantOffer } from '@ilc/shared';
 import { ISLAND, TYPO } from '../constants/uiTokens';
 import { OfferList, useFeed } from '../components/Offers';
 
 interface Listing {
+  logo?: string;
   id: string;
   name: string;
   category: string;
@@ -58,7 +59,7 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
       {results.length > 0 && <Text style={styles.sub}>Local businesses</Text>}
       {results.map(m => (
         <View key={m.id} style={styles.listing}>
-          <Ionicons name="storefront-outline" size={25} color={ISLAND.blue} />
+          {m.logo ? <Image source={{uri:m.logo}} style={{width:50,height:50,borderRadius:13}} /> : <Ionicons name="storefront-outline" size={25} color={ISLAND.blue} />}
           <View style={{ flex: 1, gap: 5 }}>
             <Text style={[TYPO.h3, { color: ISLAND.ink }]}>{m.name}</Text>
             <Text style={styles.caption}>{[m.category, m.city, m.province].filter(Boolean).join(' · ')}</Text>

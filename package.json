@@ -8,6 +8,8 @@
     "apps/*"
   ],
   "scripts": {
+    "build:pages": "node scripts/build-pages.mjs",
+    "build:edge": "node scripts/build-edge.mjs",
     "build": "npm run --prefix packages/shared build && npm run --prefix apps/cms build",
     "dev:cms": "npm run --prefix apps/cms dev",
     "dev:merchant": "npm run --prefix apps/merchant dev",
@@ -17,6 +19,7 @@
     "typecheck": "npm run --prefix packages/shared build && tsc -p apps/cms --noEmit && tsc -p apps/merchant --noEmit"
   },
   "devDependencies": {
+    "esbuild": "^0.25.12",
     "typescript": "^5.4.5"
   },
   "overrides": {

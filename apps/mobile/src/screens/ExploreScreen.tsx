@@ -143,7 +143,7 @@ export function ExploreScreen({
         refreshControl={<RefreshControl refreshing={loading && refresh > 0} onRefresh={() => setRefresh(n => n + 1)} />}>
         <Header name={name} onHome={() => home.current?.scrollTo({ y: 0 })} onAccount={onAccount}
           onSearch={() => setCollection({ kind: 'search' })} />
-        <BusinessSpotlight refresh={refresh + reset} visible={!collection && !player}
+        <BusinessSpotlight pick={featured[0] || videos[0]} onPlay={play} refresh={refresh + reset} visible={!collection && !player}
           openHotels={onOpenBookings} openMerchants={onOpenPartners} />
 
         {loading && !videos.length ? (

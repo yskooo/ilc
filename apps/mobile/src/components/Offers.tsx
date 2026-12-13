@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MerchantOffer } from '@ilc/shared';
 import { ISLAND, TYPO } from '../constants/uiTokens';
@@ -46,7 +46,10 @@ export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showC
           </View>
           <Text style={styles.title}>{offer.title}</Text>
           {!!offer.description && <Text style={styles.caption}>{offer.description}</Text>}
-          <Text style={styles.caption}>{offer.merchant_name} · {offer.city}</Text>
+          <View style={{flexDirection:"row",alignItems:"center",gap:10}}>
+            {!!offer.merchant_logo && <Image source={{uri:offer.merchant_logo}} style={{width:36,height:36,borderRadius:10}} />}
+            <Text style={[styles.caption,{flex:1}]}>{offer.merchant_name} · {offer.city}</Text>
+          </View>
           <View style={styles.line}>
             <Text style={styles.link}>Show digital card</Text>
             <Ionicons name="qr-code-outline" color={ISLAND.blue} size={20} />

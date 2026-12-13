@@ -271,6 +271,30 @@ export default function MerchantPortal() {
 
   const shop = user.merchant_name || user.display_name;
   const featured = activeOffers[0];
+  async function saveLogo(file: File | null) {
+    if (!user) return;
+    let logo: string | null = null;
+    if (file) {
+      if (file.size > 8 * 1024 * 1024 || !/^image\/(png|jpeg|webp)$/.test(file.type))
+        throw new Error('Select a PNG, JPG or WebP up to 8 MB.');
+      const image = await createImageBitmap(file);
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 180;
+      const ctx = canvas.getContext('2d')!;
+      ctx.fillStyle = 'white';
+      ctx.fillRect(0,0,180,180);
+      const scale = 164 / Math.max(image.width,image.height);
+      const w = image.width*scale, h = image.height*scale;
+      ctx.drawImage(image,(180-w)/2,(180-h)/2,w,h);
+      image.close();
+      logo = canvas.toDataURL('image/jpeg',0.85);
+    }
+    await request('/merchant/logo',token,{method:'PUT',body:JSON.stringify({logo})});
+    const account = {...user,avatar_url:logo};
+    setUser(account);
+    window.sessionStorage.setItem('ilc_merchant_user',JSON.stringify(account));
+    setNotice(logo ? 'Logo saved to your listing and offers.' : 'Logo removed.');
+  }
   const stats = [
     ['Redemptions', summary.totalRedemptions, 'ticket'],
     ['Points issued', summary.totalPointsAwarded, 'star'],
@@ -290,6 +314,17 @@ export default function MerchantPortal() {
         <button className="ghost" disabled={pending} onClick={signOut}><Icon name="logout" /> Sign out</button>
       </div></header>
       <main className="wrap dashboard">
+        {section === 'Overview' && <div className="shopBrand">
+          {user.avatar_url ? <img alt={shop + ' logo'} src={user.avatar_url}/> : <span>{shop.slice(0,1).toUpperCase()}</span>}
+          <label>{user.avatar_url ? 'Change logo' : 'Add business logo'}
+            <input type="file" accept="image/png,image/jpeg,image/webp" disabled={pending} onChange={event=>{
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void act(()=>saveLogo(file));
+            }}/>
+          </label>
+          {user.avatar_url && <button disabled={pending} onClick={()=>act(()=>saveLogo(null))}>Remove</button>}
+        </div>}
         <div className="headline">
           <div><p className="eyebrow"><Icon name="shop" />{section === 'Overview' ? 'Merchant dashboard' : shop}</p>
             <h1>{section === 'Overview' ? shop : section === 'Offers' ? 'Your offers' : 'Member activity'}</h1></div>

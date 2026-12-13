@@ -49,3 +49,8 @@ apps/cms/data/db.json
 
 .vercel
 .env*
+
+supabase/.temp/
+.wrangler/
+.dev.vars*
+supabase/functions/ilc/index.ts

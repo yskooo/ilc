@@ -26,7 +26,11 @@ class ApiClient {
       ...(options.headers as Record<string, string>),
     };
 
-    if (this.token) {
+    const gatewayKey = process.env.EXPO_PUBLIC_ILC_ANON;
+    if (gatewayKey && API_BASE_URL === 'undefined') {
+      headers.Authorization = 'Bearer ' + gatewayKey;
+      if (this.token) headers['x-ilc-session'] = 'Bearer ' + this.token;
+    } else if (this.token) {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
 

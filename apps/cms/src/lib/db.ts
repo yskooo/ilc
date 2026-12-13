@@ -2624,12 +2624,24 @@ class DatabaseManager {
   // MERCHANT PARTNER PORTAL, QR REDEMPTION & POINTS
   // =========================================================================
 
+  saveMerchantLogo(id: string, logo: string | null) {
+    const account = this.findUserById(id);
+    if (!account || account.role !== 'merchant' || account.account_status !== 'active') {
+      throw new Error('Active merchant account required.');
+    }
+    account.avatar_url = logo;
+    account.updated_at = new Date().toISOString();
+    this.logAuditEvent(id, undefined, 'update_logo', 'merchant', id, {has_logo: !!logo});
+    this.saveData(this.data);
+  }
+
   getMerchantOffers(includeInactive = false, merchantUserId?: string): MerchantOffer[] {
     const visible = new Set(this.getLocationHierarchy().cities.map(c => c.name.toLowerCase()));
     return this.data.merchant_offers
       .filter(o => includeInactive || (o.is_active && visible.has(o.city.trim().toLowerCase()) &&
         this.findUserById(o.merchant_user_id)?.account_status === 'active'))
       .filter((o) => (merchantUserId ? o.merchant_user_id === merchantUserId : true))
+      .map(o=>({...o, merchant_logo:this.findUserById(o.merchant_user_id)?.avatar_url || null}))
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
   }
 
@@ -2855,8 +2867,33 @@ export const db = new DatabaseManager();
 
 // Local development uses the existing file. Hosted requests use isolated snapshots.
 // Only acknowledge a mutation if the saved revision was still current.
+// The edge adapter injects a server-only Postgres transport at build time.
+interface HostedStore {
+  read(): Promise<{data:DatabaseSchema;versions:Record<string,number>}>;
+  commit(expected:Record<string,number>, changes:Record<string,unknown>): Promise<boolean>;
+}
 export function withStorage<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
   return async (...args: A): Promise<Response> => {
+    const postgres = (globalThis as typeof globalThis & { ilcStore?: HostedStore }).ilcStore;
+    if (postgres) {
+      try {
+        const {data,versions}=await postgres.read();
+        if (!data?.users || !versions) throw new Error('Incomplete import');
+        const before = new Map(Object.entries(data).map(([k,v])=>[k,JSON.stringify(v)]));
+        const state = {data,dirty:false};
+        const result = await requestState.run(state,()=>handler(...args));
+        if (state.dirty && result.ok) {
+          const changes = Object.fromEntries(Object.entries(state.data).filter(([k,v])=>before.get(k)!==JSON.stringify(v)));
+          if (!await postgres.commit(versions,changes)) {
+            return Response.json({error:'Another change arrived while saving. Please retry.'},{status:409});
+          }
+        }
+        return result;
+      } catch(error) {
+        console.error('Storage request failed',error instanceof Error ? error.name : 'unknown');
+        return Response.json({error:'Unable to access records. Please retry.'},{status:503});
+      }
+    }
     if (!process.env.VERCEL) return handler(...args);
     if (!process.env.BLOB_READ_WRITE_TOKEN) return Response.json({error:'Storage is not configured.'},{status:503});
     const {get, put, BlobPreconditionFailedError} = await import('@vercel/blob');

@@ -168,6 +168,7 @@ export interface AppSetting {
 export type MerchantOfferType = 'discount' | 'voucher' | 'reward';
 
 export interface MerchantOffer {
+  merchant_logo?: string | null;
   id: string;
   promotion_image_url?: string;
   merchant_user_id: string;

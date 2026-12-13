@@ -38,7 +38,17 @@ export function middleware(req: NextRequest) {
     return preflight;
   }
 
-  const res = NextResponse.next();
+  // Forward legacy dashboard traffic during the DNS transition. The gateway
+  // verifies the public project key. ILC handlers verify the actual user session.
+  const gateway = process.env.ILC_PUBLIC_ANON;
+  const forwarded = new Headers(req.headers);
+  forwarded.delete('x-ilc-session');
+  if (req.headers.has('authorization')) forwarded.set('x-ilc-session',req.headers.get('authorization')!);
+  if(gateway) forwarded.set('authorization','Bearer '+gateway);
+  const res = gateway
+    ? NextResponse.rewrite('https://dcbzmaavsbevytffodhk.supabase.co/functions/v1/ilc'+req.nextUrl.pathname.slice(4)+req.nextUrl.search,
+        {request:{headers:forwarded}})
+    : NextResponse.next();
   if (isAllowedOrigin) {
     res.headers.set('Access-Control-Allow-Origin', origin);
     res.headers.set('Access-Control-Allow-Credentials', 'true');
