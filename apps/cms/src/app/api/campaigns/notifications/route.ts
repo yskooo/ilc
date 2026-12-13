@@ -1,3 +1,4 @@
+import { deliverAlerts } from '@/lib/webPush';
 import { sendAnnouncements } from '@/lib/push';
 import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
@@ -25,6 +26,9 @@ async function handlePOST(req: NextRequest, queue:(tokens:string[],campaign:{id:
 
     const body = await req.json();
 
+    if (body.action==='unpublish') {
+      return NextResponse.json({success:true,campaign:db.unpublishAnnouncement(body.campaign_id,user!.id)});
+    }
     if (body.action === 'broadcast') {
       if (!body.campaign_id) {
         return NextResponse.json({ error: 'campaign_id is required for broadcast' }, { status: 400 });
@@ -64,7 +68,12 @@ export async function POST(req:NextRequest) {
   let send:undefined | (()=>Promise<Response>);
   const result = await withStorage(handlePOST)(req,(tokens,campaign)=>{
     send = async () => {
-      const {expired,summary} = await sendAnnouncements(tokens,campaign);
+      const [native,web] = await Promise.all([
+        sendAnnouncements(tokens.filter(t=>!t.startsWith('web:')),campaign),deliverAlerts(tokens,campaign),
+      ]);
+      const expired = new Set(Array.from(native.expired).concat(Array.from(web.expired)));
+      const summary = web.count ? 'Inbox published · Web accepted '+web.accepted+' of '+web.count+
+        (tokens.length>web.count ? ' · '+native.summary.split(' · ')[1] : '') : native.summary;
       const saved = await withStorage(async ()=>{
         db.recordTickets(campaign.id,summary,expired);
         return NextResponse.json({success:true,summary});

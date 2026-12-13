@@ -495,6 +495,18 @@ export default function CMSDashboard() {
     }
   };
 
+  async function unpublish(id:string) {
+    if (!window.confirm('Remove this announcement from the viewer inbox? Alerts already delivered will stay on devices.')) return;
+    try {
+      const res=await fetch('/api/campaigns/notifications',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({action:'unpublish',campaign_id:id})});
+      if (!res.ok) throw Error();
+      showToast('Announcement removed from the inbox.');
+      fetchNotifications();
+      fetchAudit();
+    } catch { showToast('Could not unpublish. Refresh and try again.',true); }
+  }
+
   const handleBroadcastConfirmation = async (campaign: NotificationCampaign) => {
     try {
       const res = await fetch('/api/campaigns/notifications', {
@@ -1442,7 +1454,7 @@ export default function CMSDashboard() {
                       </td>
                       <td style={{ textTransform: 'capitalize' }}>{n.target_audience || 'All'}</td>
                       <td>
-                        <span className={`badge badge-${n.status}`}>{n.status}</span>
+                        <span className={`badge badge-${n.status}`}>{n.status==='cancelled'?'Unpublished':n.status}</span>
                       </td>
                       <td>
                         <span style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
@@ -1459,7 +1471,7 @@ export default function CMSDashboard() {
                             Broadcast...
                           </button>
                         ) : (
-                          <span style={{ fontSize: '12px', color: 'var(--success)', fontWeight: 600 }}>Submitted</span>
+                          n.status==='submitted' ? <button className="btn btn-secondary" onClick={()=>unpublish(n.id)}>Unpublish</button> : <span>Hidden</span>
                         )}
                       </td>
                     </tr>

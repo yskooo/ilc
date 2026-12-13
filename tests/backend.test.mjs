@@ -241,3 +241,22 @@ describe('Expo announcements', () => {
     assert.match(result.summary,/accepted 99 of 101/);
   });
 });
+
+describe('Browser alerts', () => {
+  it('builds encrypted requests using one-time keys without contacting a provider',async ()=>{
+    const {createECDH,randomBytes} = await import('node:crypto');
+    const {buildPushPayload} = await import('@block65/webcrypto-web-push');
+    const pair = createECDH('prime256v1');
+    pair.generateKeys();
+    const subscriber = createECDH('prime256v1');
+    subscriber.generateKeys();
+    const payload = await buildPushPayload({data:'private test',options:{ttl:120}},
+      {endpoint:'https://web.push.apple.com/example',expirationTime:null,
+        keys:{auth:randomBytes(16).toString('base64url'),p256dh:subscriber.getPublicKey().toString('base64url')}},
+      {subject:'https://ilc-app.expo.app',publicKey:pair.getPublicKey().toString('base64url'),privateKey:pair.getPrivateKey().toString('base64url')});
+    const headers = new Headers(payload.headers);
+    assert.match(headers.get('authorization'),/^vapid /);
+    assert.equal(headers.get('content-encoding'),'aes128gcm');
+    assert.ok(!Buffer.from(payload.body).includes('private test'));
+  });
+});

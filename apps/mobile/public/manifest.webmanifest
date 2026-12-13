@@ -1,0 +1,17 @@
+{
+  "id": "/",
+  "name": "Island Living Channel",
+  "short_name": "Island Living",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#00785F",
+  "background_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/island.jpg",
+      "sizes": "1024x1024",
+      "type": "image/jpeg"
+    }
+  ]
+}

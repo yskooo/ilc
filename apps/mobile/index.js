@@ -4,6 +4,11 @@ import { Asset } from 'expo-asset';
 import App from './App';
 
 if (Platform.OS === 'web' && typeof document !== 'undefined' && typeof FontFace !== 'undefined') {
+  for (const [rel,href] of [['manifest','/manifest.webmanifest'],['apple-touch-icon','/island.jpg']]) {
+    const link = document.createElement('link');
+    Object.assign(link,{rel,href});
+    document.head.appendChild(link);
+  }
   const font = Asset.fromModule(require('./assets/fonts/DMSans.ttf'));
   const face = new FontFace('DM Sans', `url("${font.uri}")`, { weight: '100 1000', display: 'swap' });
   document.fonts.add(face);

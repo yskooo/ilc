@@ -1,3 +1,4 @@
+import { installSounds } from './src/services/sound';
 import { listenForAlerts } from './src/services/notifications';
 import { WebMotion, useDesktop } from './src/components/WebMotion';
 import React, { useEffect, useRef, useState } from 'react';
@@ -22,6 +23,7 @@ import { authService, AuthResponse } from './src/services/auth';
 type Overlay = { kind: 'welcome' | 'login' | 'application' } | { kind: 'card'; offer?: MerchantOffer };
 
 export default function App() {
+  useEffect(installSounds,[]);
   const desktop = useDesktop();
   const [search, setSearch] = useState(false);
   const [tab, setTab] = useState<PrototypeTab>('explore');
@@ -31,7 +33,7 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [merchantSearch, setMerchantSearch] = useState('');
   const [travelQuery, setTravelQuery] = useState<PrototypeTravelQuery>({
-    type: 'Stays', from: '', to: '',
+    type: 'Stays', from: '', to: 'Bacolod',
     date: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0],
   });
   const [travelSearched, setTravelSearched] = useState(false);
@@ -105,10 +107,10 @@ export default function App() {
           <>
             <Pressable style={styles.back} accessibilityRole="button" onPress={close}>
               <Ionicons name="chevron-back" size={24} color={ISLAND.green} />
-              <Text style={[TYPO.h3, { color: ISLAND.green }]}>Merchants</Text>
+              <Text style={[TYPO.h3, { color: ISLAND.green }]}>{tab==='bookings'?'Bookings':'Merchants'}</Text>
             </Pressable>
             <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-              <MerchantApplication onDone={close} onStep={() => scroll.current?.scrollTo({ y: 0, animated: false })} />
+              <MerchantApplication hotel={tab==='bookings'} onDone={close} onStep={() => scroll.current?.scrollTo({ y: 0, animated: false })} />
             </ScrollView>
           </>
         ) : (
@@ -119,7 +121,7 @@ export default function App() {
             {tab === 'explore' ? (
               <ExploreScreen search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
                 onOpenPartners={(query = '') => { setMerchantSearch(query); select('partners'); }} onOpenMembership={() => select('rewards')}
-                onOpenBookings={() => select('bookings')} />
+                member={member} onApply={()=>setOverlay({kind:'application'})} onOpenBookings={() => select('bookings')} />
             ) : (
               <>
                 {!desktop && <Header name={name} onHome={() => select('explore')} onAccount={openAccount} />}
@@ -131,7 +133,7 @@ export default function App() {
                       setMember(null);
                       void authService.logout().catch(() => setNotice('Signed out of this app.'));
                     }} />}
-                  {tab === 'bookings' && <TravelScreen theme="light" hotelsOnly query={travelQuery} searched={travelSearched}
+                  {tab === 'bookings' && <TravelScreen theme="light" hotelsOnly onListHotel={()=>setOverlay({kind:'application'})} query={travelQuery} searched={travelSearched}
                     onChangeQuery={(changes, clear) => {
                       setTravelQuery(value => ({ ...value, ...changes }));
                       if (clear) setTravelSearched(false);

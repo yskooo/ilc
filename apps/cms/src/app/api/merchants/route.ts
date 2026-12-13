@@ -16,6 +16,8 @@ async function handleGET() {
     city: application.city_name || '',
     province: application.province_name || '',
     description: application.business_description,
+    website: application.business_category==='Hotel / Resort' && /^https:\/\//i.test(application.website_url || '')
+      ? application.website_url : undefined,
   }));
   return NextResponse.json({ merchants });
 }

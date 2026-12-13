@@ -54,6 +54,7 @@ interface DatabaseSchema {
   welcome_gifts: WelcomeGift[];
   member_gifts: MemberGift[];
   notification_campaigns: NotificationCampaign[];
+  push_test_at?: Record<string,number>;
   push_devices?: { token:string; user:string }[];
   campaign_locations: CampaignLocation[];
   feedback: Feedback[];
@@ -1580,6 +1581,24 @@ class DatabaseManager {
     });
     this.saveData(this.data);
     return campaign;
+  }
+
+  unpublishAnnouncement(id:string, actor:string) {
+    const item=this.data.notification_campaigns.find(c=>c.id===id);
+    if (!item || item.status!=='submitted') throw new Error('Announcement is not published.');
+    item.status='cancelled';
+    item.updated_at=new Date().toISOString();
+    this.logAuditEvent(actor,undefined,'unpublish','notification_campaign',id,{});
+    this.saveData(this.data);
+    return item;
+  }
+
+  allowPushTest(user:string) {
+    const times=this.data.push_test_at ??= {};
+    if (Date.now()-(times[user]||0)<60000) return false;
+    times[user]=Date.now();
+    this.saveData(this.data);
+    return true;
   }
 
   pushPreference(user:string, token:string, action:string) {

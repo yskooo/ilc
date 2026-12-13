@@ -1,3 +1,5 @@
+import { Business } from '../components/LocalGuide';
+import { useFeed } from '../components/Offers';
 import { useDesktop, motion } from '../components/WebMotion';
 import { formatILCDate } from '@ilc/shared';
 import React from 'react';
@@ -29,6 +31,7 @@ interface TravelScreenProps {
   theme: ThemeMode;
   query: PrototypeTravelQuery;
   searched: boolean;
+  onListHotel?:()=>void;
   hotelsOnly?: boolean;
   onChangeQuery: (next: Partial<PrototypeTravelQuery>, resetSearch?: boolean) => void;
   onSearch: () => void;
@@ -47,11 +50,13 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
   theme,
   query,
   searched,
+  onListHotel,
   hotelsOnly = false,
   onChangeQuery,
   onSearch,
   onPushToast,
 }) => {
+  const directory=useFeed<{merchants:Business[]}>(hotelsOnly?"/merchants":null);
   const desktop = useDesktop();
   const visibleServiceTabs: TravelServiceType[] = hotelsOnly ? ['Stays'] : SERVICE_TABS;
   const activeType = hotelsOnly ? 'Stays' : query.type;
@@ -61,8 +66,8 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
 
   if (hotelsOnly) {
     const destination = query.to.trim();
-    const matches = HOTEL_RESULTS.filter(([name]) =>
-      destination && (name + ' Bacolod Negros Occidental').toLowerCase().includes(destination.toLowerCase()));
+    const matches=(directory.data?.merchants||[]).filter(m=>m.category==='Hotel / Resort' &&
+      [m.name,m.city,m.province].join(' ').toLowerCase().includes(destination.toLowerCase()));
     const book = () => {
       void analyticsService.trackEvent('booking_initiated', { destination, check_in: query.date, partner: 'Otamigo' });
       Linking.openURL(partnerUrl).catch(() => onPushToast('Booking', 'Could not open Otamigo. Please try again.'));
@@ -89,14 +94,16 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
         {searched && (
           <>
             <Text style={[TYPO.h2, { color: ISLAND.ink }]}>{destination} · {formatILCDate(query.date)}</Text>
-            {matches.length > 0 && <Text style={[TYPO.bodyBold, { color: ISLAND.muted }]}>Stays to look for on Otamigo</Text>}
-            {matches.map(([name]) => (
-              <View key={name} style={styles.stay}>
-                <Feather name="home" color={ISLAND.blue} size={19} />
-                <Text style={[TYPO.h3, { flex: 1, color: ISLAND.ink }]}>{name}</Text>
-              </View>
-            ))}
-            {!matches.length && <Text style={[TYPO.body, { color: ISLAND.muted }]}>No local recommendations yet for this destination.</Text>}
+            {directory.status}
+            {matches.map(hotel=><View key={hotel.id} style={{padding:20,gap:10,borderRadius:22,backgroundColor:'white'}}>
+              {hotel.logo && <Image source={{uri:hotel.logo}} style={{width:56,height:56,borderRadius:16}}/>}
+              <Text style={[TYPO.h2,{color:ISLAND.ink}]}>{hotel.name}</Text>
+              <Text style={TYPO.body}>{hotel.city} · {hotel.description}</Text>
+              {hotel.website && <Pressable accessibilityRole="link" onPress={()=>Linking.openURL(hotel.website!).catch(()=>onPushToast('Hotels','Unable to open hotel website.'))}>
+                <Text style={[TYPO.bodyBold,{color:ISLAND.green,paddingVertical:12}]}>Check with the hotel ↗</Text>
+              </Pressable>}
+            </View>)}
+            {directory.data && !matches.length && <Text style={[TYPO.body,{color:ISLAND.muted}]}>No approved hotel listings here yet.</Text>}
             <Text style={[TYPO.body, { color: ISLAND.muted }]}>Enter your destination and dates on Otamigo to check live prices, availability and complete your booking.</Text>
             <Pressable accessibilityRole="link" onPress={book} {...motion('pill')} style={styles.book}>
               <Text style={[TYPO.h3, { color: 'white' }]}>Continue to Otamigo</Text>
@@ -104,6 +111,13 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
             </Pressable>
           </>
         )}
+        {onListHotel && <Pressable {...motion('tile')} accessibilityRole="button" onPress={onListHotel}
+          style={{backgroundColor:ISLAND.mint,padding:20,borderRadius:22,gap:8}}>
+          <Feather name="briefcase" color={ISLAND.green} size={25}/>
+          <Text style={[TYPO.h3,{color:ISLAND.ink}]}>List your hotel or resort</Text>
+          <Text style={[TYPO.body,{color:ISLAND.muted}]}>Join the Bacolod pilot. Submit your property, location and official website for review.</Text>
+          <Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>Start application →</Text>
+        </Pressable>}
       </View>
     );
   }

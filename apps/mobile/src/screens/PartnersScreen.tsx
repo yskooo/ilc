@@ -30,8 +30,8 @@ const steps = [
   ['owner_representative', 'email', 'contact_number'],
 ];
 
-export function MerchantApplication({ onDone, onStep }: { onDone: () => void; onStep: () => void }) {
-  const [form, setForm] = useState(fields);
+export function MerchantApplication({ onDone, onStep, hotel }: { hotel?:boolean; onDone: () => void; onStep: () => void }) {
+  const [form, setForm] = useState(hotel ? {...fields,business_category:"Hotel / Resort"} : fields);
   const [step, setStep] = useState(0);
   const [query, setQuery] = useState('');
   const [custom, setCustom] = useState(false);
@@ -92,16 +92,16 @@ export function MerchantApplication({ onDone, onStep }: { onDone: () => void; on
       <Text style={styles.label}>{formatILCDate(receipt.created_at, true)}</Text>
       <Text selectable style={styles.copy}>Reference {receipt.id}</Text>
     </View>
-    <Pressable accessibilityRole="button" style={styles.next} onPress={onDone}><Text style={styles.white}>Back to merchants</Text></Pressable>
+    <Pressable accessibilityRole="button" style={styles.next} onPress={onDone}><Text style={styles.white}>{hotel?'Back to bookings':'Back to merchants'}</Text></Pressable>
   </View>;
 
   return <View style={styles.stack}>
     <View style={styles.row}>{stages.map((name,i) => <View key={name} style={[styles.bar, i <= step && styles.filled]} />)}</View>
     <View style={styles.group}>
-      <Text style={styles.link}>Merchant application · {step + 1} of 3</Text>
+      <Text style={styles.link}>{hotel?'Hotel application':'Merchant application'} · {step + 1} of 3</Text>
       <Text accessibilityRole="header" style={styles.title}>{stages[step]}</Text>
       <Text style={styles.copy}>{[
-        'Introduce your business to Island Living viewers.',
+        hotel?'Share your property details and official website so travelers can check availability directly.':'Introduce your business to Island Living viewers.',
         'Help viewers discover you in their area.',
         'Your business email will be your dashboard login. After approval, the ILC team will send access details to this address.',
       ][step]}</Text>

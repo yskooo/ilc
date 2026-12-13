@@ -1,3 +1,6 @@
+import { GiftSheet } from './ProfileScreen';
+import { AuthResponse } from '../services/auth';
+import { LocalGuide } from '../components/LocalGuide';
 import { motion, useDesktop } from '../components/WebMotion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -40,11 +43,13 @@ interface ExploreScreenProps {
   onAccount: () => void;
   onOpenPartners: (query?: string) => void;
   onOpenMembership: () => void;
+  member: AuthResponse | null;
+  onApply:()=>void;
   onOpenBookings: () => void;
 }
 
 export function ExploreScreen({
-  search, onSearchHandled, theme, reset, name, onAccount, onOpenPartners, onOpenMembership, onOpenBookings,
+  member, onApply, search, onSearchHandled, theme, reset, name, onAccount, onOpenPartners, onOpenMembership, onOpenBookings,
 }: ExploreScreenProps) {
   const color = CHANNEL[theme];
   const { width: viewport, fontScale } = useWindowDimensions();
@@ -159,6 +164,8 @@ export function ExploreScreen({
         <BusinessSpotlight pick={featured[0] || videos[0]} onPlay={play} refresh={refresh + reset} visible={!collection && !player}
           openHotels={onOpenBookings} openMerchants={onOpenPartners} />
 
+        <GiftSheet key={member?.user.id || 'guest'} home member={member} refresh={refresh+reset} onLogin={onAccount}/>
+
         {loading && !videos.length ? (
           <ActivityIndicator style={styles.loading} size="large" color={color.link} />
         ) : !videos.length ? (
@@ -222,6 +229,7 @@ export function ExploreScreen({
                 </View>
               ))}
             </ScrollView>}
+            <LocalGuide open={onOpenPartners} apply={onApply} hotels={onOpenBookings} refresh={refresh+reset}/>
             {!desktop && videos.length > 6 && (
               <>
                 <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
@@ -236,6 +244,7 @@ export function ExploreScreen({
             )}
           </>
         )}
+        {!videos.length && <LocalGuide open={onOpenPartners} apply={onApply} hotels={onOpenBookings} refresh={refresh+reset}/>}
         <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
           <Text accessibilityRole="header" style={[styles.heading, { color: color.ink }]}>Beyond the screen</Text>
         </View>
