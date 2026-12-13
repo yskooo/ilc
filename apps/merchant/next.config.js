@@ -1,5 +1,5 @@
 /** @type {import('next').NextConfig} */
-const apiBase = process.env.MERCHANT_API_URL || (process.env.NODE_ENV === 'production' ? 'https://admin.islandlivingchannel.tv/api' : 'http://localhost:3000/api');
+const apiBase = process.env.MERCHANT_API_URL || (process.env.NODE_ENV === 'production' ? 'https://islandlivingchannel-digital.vercel.app/api' : 'http://localhost:3000/api');
 
 module.exports = {
   reactStrictMode: true,

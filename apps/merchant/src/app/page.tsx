@@ -263,7 +263,7 @@ export default function MerchantPortal() {
             {error && <p className="error" role="alert">{error}</p>}
             <button disabled={pending} className="primary">{pending ? 'Signing in…' : 'Sign in'} <Icon name="arrow" /></button>
           </form>
-          <p className="help">New to ILC? Open Merchants in the <a href={process.env.NEXT_PUBLIC_VIEWER_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8081' : 'https://app.islandlivingchannel.tv')}>viewer app</a> to apply.</p>
+          <p className="help">New to ILC? Open Merchants in the <a href={process.env.NEXT_PUBLIC_VIEWER_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8081' : 'https://ilc-app.expo.app')}>viewer app</a> to apply.</p>
         </div>
       </section>
     </main>

@@ -10,7 +10,7 @@
     "ios": "expo run:ios",
     "web": "expo start --web",
     "build": "expo export -p web",
-    "deploy:web": "expo export -p web && eas deploy --prod --non-interactive"
+    "deploy:web": "npm run --prefix ../../packages/shared build && expo export -p web --output-dir dist/production && cd hosting && eas deploy --prod --non-interactive --export-dir ../dist/production"
   },
   "dependencies": {
     "@expo/metro-runtime": "~3.2.3",

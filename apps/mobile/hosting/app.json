@@ -1,0 +1,13 @@
+{
+  "expo": {
+    "name": "Island Living",
+    "slug": "ilc-app",
+    "owner": "haroldmartins-organization",
+    "version": "1.0.0",
+    "extra": {
+      "eas": {
+        "projectId": "4e32020a-8418-4b6e-8028-3a561e6654ed"
+      }
+    }
+  }
+}
