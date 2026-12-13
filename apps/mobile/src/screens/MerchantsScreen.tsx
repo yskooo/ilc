@@ -16,7 +16,7 @@ interface Listing {
 
 const portal = process.env.EXPO_PUBLIC_MERCHANT_URL || (__DEV__
   ? Platform.OS === 'android' ? 'http://10.0.2.2:3001' : 'http://localhost:3001'
-  : 'https://merchant.islandlivingchannel.tv');
+  : 'https://ilc-merchant.vercel.app');
 
 export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: (offer: MerchantOffer) => void; apply: () => void; initialSearch: string }) {
   const [city, setCity] = useState('');

@@ -95,12 +95,11 @@ export default function CategoriesLocationsModule({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: cat.id, is_visible: !(cat.is_visible !== false) }),
       });
-      if (res.ok) {
-        loadData();
-        onChanged?.();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not change visibility.');
+      await loadData();
+      onChanged?.();
     } catch (e) {
-      console.error(e);
+      setError(e instanceof Error ? e.message : 'Could not save. Please try again.');
     }
   };
 

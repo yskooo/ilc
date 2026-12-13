@@ -2905,14 +2905,18 @@ export function withStorage<A extends unknown[]>(handler: (...args: A) => Promis
       const state = {data:await new Response(current.stream).json() as DatabaseSchema,dirty:false};
       const result = await requestState.run(state,()=>handler(...args));
       if (result.ok && state.dirty) {
+        // Private downloads can mark the stored ETag weak during HTTP compression.
+        // Match the exact version we read, never a newer value fetched after editing.
+        const ifMatch = current.blob.etag.replace(/^W\/(?=")/, '');
+        if (!ifMatch) throw new Error('Missing storage version');
         await put(key,JSON.stringify(state.data),{
-          access:'private',addRandomSuffix:false,allowOverwrite:true,ifMatch:current.blob.etag,
+          access:'private',addRandomSuffix:false,allowOverwrite:true,ifMatch,
         });
       }
       return result;
     } catch (e) {
       if (e instanceof BlobPreconditionFailedError) {
-        return Response.json({error:'Data changed. Please try again.'},{status:409});
+        return Response.json({error:'Another update arrived while saving. Please try again.'},{status:409});
       }
       console.error('CMS storage unavailable',e instanceof Error ? e.name : 'unknown');
       return Response.json({error:'Storage unavailable. Please retry.'},{status:503});

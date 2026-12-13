@@ -130,7 +130,9 @@ export default function CMSDashboard() {
   const [adminNotes, setAdminNotes] = useState('');
   const [toastMessage, setToastMessage] = useState('');
 
-  const showToast = (msg: string) => {
+  const [toastError, setToastError] = useState(false);
+  const showToast = (msg: string, isError = false) => {
+    setToastError(isError);
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 4000);
   };
@@ -313,13 +315,12 @@ export default function CMSDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status: nextStatus }),
       });
-      if (res.ok) {
-        showToast(`Video status changed to ${nextStatus}. Visible in mobile feed!`);
-        fetchVideos();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save changes.');
+      showToast(`Video status changed to ${nextStatus}.`);
+      fetchVideos();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -327,13 +328,12 @@ export default function CMSDashboard() {
     if (!confirm('Are you sure you want to delete this video?')) return;
     try {
       const res = await fetch(`/api/videos/${id}`, { method: 'DELETE' });
-      if (res.ok) {
-        showToast('Video removed.');
-        fetchVideos();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save changes.');
+      showToast('Video removed.');
+      fetchVideos();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -482,17 +482,16 @@ export default function CMSDashboard() {
           deep_link: campaignDeepLink || null,
         }),
       });
-      if (res.ok) {
-        showToast('Campaign draft created. Please review and confirm before broadcasting.');
-        setIsNewCampaignModalOpen(false);
-        setCampaignTitle('');
-        setCampaignMessage('');
-        setCampaignDeepLink('');
-        fetchNotifications();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save changes.');
+      showToast('Campaign draft created. Please review and confirm before broadcasting.');
+      setIsNewCampaignModalOpen(false);
+      setCampaignTitle('');
+      setCampaignMessage('');
+      setCampaignDeepLink('');
+      fetchNotifications();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -507,14 +506,13 @@ export default function CMSDashboard() {
         }),
       });
       const data = await res.json();
-      if (res.ok) {
-        showToast(`Broadcast submitted to notification provider! ID: ${data.campaign.provider_message_id}`);
-        setConfirmBroadcastCampaign(null);
-        fetchNotifications();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error(data.error || 'Could not save changes.');
+      showToast(`Broadcast submitted to notification provider! ID: ${data.campaign.provider_message_id}`);
+      setConfirmBroadcastCampaign(null);
+      fetchNotifications();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -533,15 +531,14 @@ export default function CMSDashboard() {
           is_active: true,
         }),
       });
-      if (res.ok) {
-        showToast('Campaign location saved.');
-        setIsAddLocationModalOpen(false);
-        setLocName('');
-        fetchLocations();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save changes.');
+      showToast('Campaign location saved.');
+      setIsAddLocationModalOpen(false);
+      setLocName('');
+      fetchLocations();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -554,15 +551,14 @@ export default function CMSDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status, admin_notes: adminNotes }),
       });
-      if (res.ok) {
-        showToast(`Feedback status updated to ${status}.`);
-        setFeedbackModalItem(null);
-        setAdminNotes('');
-        fetchFeedback();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save changes.');
+      showToast(`Feedback status updated to ${status}.`);
+      setFeedbackModalItem(null);
+      setAdminNotes('');
+      fetchFeedback();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -575,13 +571,12 @@ export default function CMSDashboard() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(settings),
       });
-      if (res.ok) {
-        showToast('Integration settings updated successfully.');
-        fetchSettings();
-        fetchAudit();
-      }
+      if (!res.ok) throw new Error((await res.json()).error || 'Could not save changes.');
+      showToast('Integration settings updated successfully.');
+      fetchSettings();
+      fetchAudit();
     } catch (e) {
-      console.error(e);
+      showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
     }
   };
 
@@ -1024,12 +1019,13 @@ export default function CMSDashboard() {
       <main style={{ flex: 1, padding: '32px 40px', overflowY: 'auto' }}>
         {/* TOAST ALERT */}
         {toastMessage && (
-          <div
+          <div role={toastError ? 'alert' : 'status'}
             style={{
               position: 'fixed',
               top: '24px',
               right: '24px',
-              backgroundColor: 'var(--deep-ocean)',
+              maxWidth: 'calc(100vw - 48px)',
+              backgroundColor: toastError ? '#962e32' : 'var(--deep-ocean)',
               color: '#ffffff',
               padding: '12px 20px',
               borderRadius: 'var(--radius-sm)',
@@ -1042,7 +1038,7 @@ export default function CMSDashboard() {
               gap: '8px',
             }}
           >
-            <span>✓</span>
+            <span>{toastError ? '!' : '✓'}</span>
             <span>{toastMessage}</span>
           </div>
         )}
