@@ -1,3 +1,4 @@
+import { listenForAlerts } from './src/services/notifications';
 import { WebMotion, useDesktop } from './src/components/WebMotion';
 import React, { useEffect, useRef, useState } from 'react';
 import {
@@ -36,7 +37,16 @@ export default function App() {
   const [travelSearched, setTravelSearched] = useState(false);
   const scroll = useRef<ScrollView>(null);
 
+  const [alertId,setAlertId] = useState<string>();
+  useEffect(()=>listenForAlerts(id=>{
+    setAlertId(id);
+    setOverlay(null);
+    setTab('rewards');
+    scroll.current?.scrollTo({y:0,animated:false});
+  }),[]);
+
   function select(next: PrototypeTab) {
+    setAlertId(undefined);
     if (next !== 'partners') setMerchantSearch('');
     if (tab === next) setReset(n => n + 1);
     setTab(next);
@@ -116,7 +126,7 @@ export default function App() {
                 <ScrollView ref={scroll} style={styles.body} contentContainerStyle={[styles.content, desktop && styles.page]}
                   keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                   {tab === 'partners' && <MerchantsScreen initialSearch={merchantSearch} showCard={showCard} apply={() => setOverlay({ kind: 'application' })} />}
-                  {tab === 'rewards' && <ProfileScreen member={member} refresh={reset} showCard={showCard}
+                  {tab === 'rewards' && <ProfileScreen alertId={alertId} member={member} refresh={reset} showCard={showCard}
                     onLogin={openAccount} onLogout={() => {
                       setMember(null);
                       void authService.logout().catch(() => setNotice('Signed out of this app.'));

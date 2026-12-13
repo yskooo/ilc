@@ -507,7 +507,7 @@ export default function CMSDashboard() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not save changes.');
-      showToast(`Broadcast submitted to notification provider! ID: ${data.campaign.provider_message_id}`);
+      showToast(data.summary || 'Announcement published.');
       setConfirmBroadcastCampaign(null);
       fetchNotifications();
       fetchAudit();
@@ -1409,7 +1409,7 @@ export default function CMSDashboard() {
                   Island Announcements & Notifications
                 </h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Broadcast travel alerts and live program updates to mobile devices.
+                  Publish to the viewer inbox and notify subscribed mobile devices.
                 </p>
               </div>
               <button className="btn btn-primary" onClick={() => setIsNewCampaignModalOpen(true)}>
@@ -1425,7 +1425,7 @@ export default function CMSDashboard() {
                     <th>Deep Link</th>
                     <th>Audience</th>
                     <th>Status</th>
-                    <th>Provider Message ID</th>
+                    <th>Submission result</th>
                     <th>Created</th>
                     <th style={{ textAlign: 'right' }}>Action</th>
                   </tr>
@@ -1459,7 +1459,7 @@ export default function CMSDashboard() {
                             Broadcast...
                           </button>
                         ) : (
-                          <span style={{ fontSize: '12px', color: 'var(--success)', fontWeight: 600 }}>Sent</span>
+                          <span style={{ fontSize: '12px', color: 'var(--success)', fontWeight: 600 }}>Submitted</span>
                         )}
                       </td>
                     </tr>
@@ -2232,7 +2232,7 @@ export default function CMSDashboard() {
                   fontSize: '13px',
                 }}
               >
-                ⚠️ <strong>Live Delivery Action:</strong> This announcement will be submitted to mobile devices.
+                This publishes to every viewer’s inbox and sends a push alert to subscribed mobile devices.
               </div>
 
               <div style={{ marginBottom: '16px' }}>

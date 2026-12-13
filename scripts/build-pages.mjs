@@ -22,6 +22,6 @@ for(const app of ['cms','merchant']){
     define:{PUBLIC_ANON:JSON.stringify(anon),ILC_ENDPOINT:JSON.stringify(endpoint)}});
   fs.writeFileSync(out+'/_routes.json',JSON.stringify({version:1,include:['/api/*'],exclude:[]}));
   fs.writeFileSync(out+'/_headers','/*\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: strict-origin-when-cross-origin\n  Cache-Control: no-cache\n');
-  fs.writeFileSync(out+'/index.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script defer src="/app.js"></script></body></html>`);
+  fs.writeFileSync(out+'/index.html',`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" type="image/png" href="${app==='cms'?'/brand/ilc-logo.png':'/ilc-light.png'}"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script defer src="/app.js"></script></body></html>`);
   console.log('Built',out);
 }

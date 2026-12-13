@@ -54,6 +54,7 @@ interface DatabaseSchema {
   welcome_gifts: WelcomeGift[];
   member_gifts: MemberGift[];
   notification_campaigns: NotificationCampaign[];
+  push_devices?: { token:string; user:string }[];
   campaign_locations: CampaignLocation[];
   feedback: Feedback[];
   settings: Record<string, any>;
@@ -1581,23 +1582,41 @@ class DatabaseManager {
     return campaign;
   }
 
+  pushPreference(user:string, token:string, action:string) {
+    const devices = this.data.push_devices || [];
+    if (action === 'status') return devices.some(d=>d.user===user && d.token===token);
+    const next = devices.filter(d=>d.token!==token || (action==='disable' && d.user!==user));
+    if (action==='enable') {
+      if (next.filter(d=>d.user===user).length>=8) throw new Error('Device limit reached.');
+      next.push({user,token});
+    }
+    this.data.push_devices = next;
+    this.saveData(this.data);
+    return action==='enable';
+  }
+
+  announcementTokens() {
+    const active = new Set(this.data.users.filter(u=>u.role==='member' && u.account_status==='active').map(u=>u.id));
+    return (this.data.push_devices || []).filter(d=>active.has(d.user)).map(d=>d.token);
+  }
+
+  recordTickets(id:string, result:string, expired:Set<string>) {
+    const campaign = this.data.notification_campaigns.find(c=>c.id===id);
+    if (!campaign) return;
+    campaign.provider_message_id = result;
+    if (expired.size) this.data.push_devices = this.data.push_devices?.filter(d=>!expired.has(d.token));
+    this.saveData(this.data);
+  }
+
   submitNotificationBroadcast(campaignId: string, actorId: string): NotificationCampaign {
     const campaign = this.data.notification_campaigns.find((c) => c.id === campaignId);
     if (!campaign) throw new Error('Campaign not found');
 
-    const providerEnabled = this.data.settings.push_provider_enabled;
-    const now = new Date().toISOString();
-
-    if (providerEnabled) {
-      campaign.status = 'submitted';
-      campaign.provider_message_id = `expo_push_${Date.now()}_ok`;
-    } else {
-      // Honestly record that push provider credentials are not configured yet
-      campaign.status = 'submitted';
-      campaign.provider_message_id = `simulated_push_ready_${Date.now()}`;
-    }
-
-    campaign.updated_at = now;
+    if (campaign.status !== 'draft') throw new Error('Announcement already submitted.');
+    if (campaign.target_audience && campaign.target_audience !== 'all') throw new Error('Only public announcements are supported.');
+    campaign.status = 'submitted';
+    campaign.provider_message_id = 'Inbox published';
+    campaign.updated_at = new Date().toISOString();
     this.logAuditEvent(actorId, undefined, 'broadcast_campaign', 'notification_campaign', campaign.id, {
       status: campaign.status,
       provider_message_id: campaign.provider_message_id,

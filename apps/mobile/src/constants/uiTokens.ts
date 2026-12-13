@@ -13,11 +13,6 @@ export const FONT_STACK = Platform.select({
   default: 'System',
 });
 
-export const CHANNEL = {
-  light: { background: '#F7F9FC', surface: '#FFFFFF', ink: '#101F35', muted: '#56677C', link: '#0069BA', field: '#EAF0F6' },
-  dark: { background: '#091525', surface: '#152840', ink: '#F6FAFF', muted: '#B3C7DD', link: '#75C9FF', field: '#1C344F' },
-};
-
 export const ISLAND = {
   green: '#00785F',
   mint: '#DFF6EE',
@@ -26,6 +21,11 @@ export const ISLAND = {
   muted: '#536A75',
   field: '#EFF4F6',
   background: '#F7FAFB',
+};
+
+export const CHANNEL = {
+  light: { ...ISLAND, surface: '#FFFFFF', link: ISLAND.green },
+  dark: { background: '#091525', surface: '#152840', ink: '#F6FAFF', muted: '#B3C7DD', link: '#7ADBC4', field: '#1C344F' },
 };
 
 export const TYPO = StyleSheet.create({

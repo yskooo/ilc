@@ -219,3 +219,25 @@ describe('6. December MVP YouTube Extraction, Partner Applications & Category Va
     assert.strictEqual(validateCategoryInput({ name: 'Local Experiences', sort_order: 6 }).valid, true);
   });
 });
+
+describe('Expo announcements', () => {
+  it('batches tickets, prunes expired tokens and leaves failed requests unconfirmed', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { transformSync } = await import('esbuild');
+    const source = readFileSync(new URL('../apps/cms/src/lib/push.ts',import.meta.url),'utf8');
+    const {code} = transformSync(source,{loader:'ts',format:'esm'});
+    const {sendAnnouncements} = await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+    const tokens = Array.from({length:101},(_,i)=>'test-'+i);
+    const sizes = [];
+    const result = await sendAnnouncements(tokens,{id:'a',title:'Title',message:'Message'},async (_,options)=>{
+      const batch = JSON.parse(options.body);
+      sizes.push(batch.length);
+      if(sizes.length===2) throw Error('connection lost');
+      return Response.json({data:batch.map((item,i)=>i===0 ?
+        {status:'error',details:{error:'DeviceNotRegistered'}} : {status:'ok'})});
+    });
+    assert.deepStrictEqual(sizes,[100,1]);
+    assert.deepStrictEqual([...result.expired],['test-0']);
+    assert.match(result.summary,/accepted 99 of 101/);
+  });
+});

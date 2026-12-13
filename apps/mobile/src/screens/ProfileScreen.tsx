@@ -1,3 +1,5 @@
+import { Celebration } from '../components/Celebration';
+import { Inbox } from '../components/Inbox';
 import { useDesktop, motion } from '../components/WebMotion';
 import { api } from '../services/api';
 import { Modal } from 'react-native';
@@ -13,6 +15,7 @@ import { OfferList, useFeed } from '../components/Offers';
 import { AuthResponse } from '../services/auth';
 
 interface Props {
+  alertId?:string;
   member: AuthResponse | null;
   onLogin: () => void;
   onLogout: () => void;
@@ -81,7 +84,7 @@ function Wallet({ member, showCard, refresh }: Pick<Props, 'showCard' | 'refresh
   );
 }
 
-export function ProfileScreen({ member, onLogin, onLogout, showCard, refresh }: Props) {
+export function ProfileScreen({ alertId, member, onLogin, onLogout, showCard, refresh }: Props) {
   const desktop = useDesktop();
   const promotions = useFeed<{ offers: MerchantOffer[] }>('/merchant/offers', refresh);
   return (
@@ -92,6 +95,7 @@ export function ProfileScreen({ member, onLogin, onLogout, showCard, refresh }: 
           <Text style={styles.link}>Sign out</Text>
         </Pressable>}
       </View>
+      {!!alertId && <Inbox key={alertId} alertId={alertId} signedIn={!!member} />}
       <View style={desktop ? {flexDirection:'row', gap:36} : styles.stack}>
       <View style={[styles.stack, desktop && {flex:1}]}>
       <GiftSheet key={member?.user.id || "guest"} member={member} refresh={refresh} onLogin={onLogin} />
@@ -106,6 +110,7 @@ export function ProfileScreen({ member, onLogin, onLogout, showCard, refresh }: 
       )}
       </View>
       <View style={[styles.stack, desktop && {flex:1}]}>
+      {!alertId && <Inbox key={member?.user.id} signedIn={!!member} />}
       <Text style={styles.label}>Member offers</Text>
       {promotions.status}
       {promotions.data && !promotions.data.offers.length && <Text style={styles.caption}>No active offers right now.</Text>}
@@ -127,7 +132,7 @@ const styles = StyleSheet.create({
   label: { ...TYPO.h2, color: ISLAND.ink },
   caption: { ...TYPO.body, color: ISLAND.muted },
   action: { minHeight: 44, justifyContent: 'center' },
-  link: { ...TYPO.bodyBold, color: ISLAND.blue },
+  link: { ...TYPO.bodyBold, color: ISLAND.green },
   join: { flexDirection: 'row', gap: 10, backgroundColor: ISLAND.mint, alignItems: 'center', justifyContent: 'center', minHeight: 45, borderRadius: 25 },
   block: { backgroundColor: ISLAND.mint, borderRadius: 18, padding: 16, gap: 9 },
 });
@@ -135,7 +140,10 @@ const styles = StyleSheet.create({
 
 function GiftSheet({member,refresh,onLogin}: Pick<Props,'member'|'refresh'|'onLogin'>) {
   const [open,setOpen] = React.useState(false);
-  const [pending,setPending] = React.useState(false);
+  const desktop = useDesktop();
+  const [pending,setPending] = React.useState('');
+  const [ready,setReady] = React.useState<MemberGift>();
+  const close = () => { setReady(undefined); setOpen(false); setError(''); };
   const [error,setError] = React.useState('');
   const [revision,update] = React.useReducer(n=>n+1,0);
   const campaigns = useFeed<{gifts:WelcomeGift[]}>('/gifts?view=app',refresh+revision);
@@ -149,42 +157,54 @@ function GiftSheet({member,refresh,onLogin}: Pick<Props,'member'|'refresh'|'onLo
   });
   async function claim(id:string) {
     if (!member) { setOpen(false); onLogin(); return; }
-    setPending(true);
+    if (pending) return;
+    setPending(id);
     setError('');
     try {
-      await api.fetch('/member-gifts',{method:'POST',body:JSON.stringify({action:'claim',gift_id:id})});
+      const res = await api.fetch<{member_gift:MemberGift}>('/member-gifts',{method:'POST',body:JSON.stringify({action:'claim',gift_id:id})});
+      if (!res.member_gift?.redemption_code) throw new Error('Check your gifts again in a moment.');
+      setReady(res.member_gift);
       update();
     } catch(e) { setError(e instanceof Error ? e.message : 'Please try again.'); }
-    finally { setPending(false); }
+    finally { setPending(''); }
   }
-  if (!gifts?.length) return null;
+  if (!gifts?.length) return campaigns.status || wallet.status || null;
   return <>
-    <Pressable accessibilityRole="button" onPress={()=>{update(); setOpen(true);}} style={[styles.top,{backgroundColor:'#e4f5ee',borderRadius:18,padding:16,gap:12}]}>
-      <Ionicons name="gift-outline" size={24} color={ISLAND.green}/>
+    <Pressable accessibilityRole="button" {...motion('tile')} onPress={()=>{update(); setOpen(true);}} style={[styles.top,{backgroundColor:'#e4f5ee',borderRadius:18,padding:16,gap:12}]}>
+      <View style={{backgroundColor:'white',padding:11,borderRadius:18}}><Ionicons name="gift" size={28} color={ISLAND.green}/></View>
       <View style={{flex:1}}><Text style={styles.link}>Welcome gifts</Text>
         <Text numberOfLines={1} style={styles.caption}>{gifts[0].title}{gifts.length>1 ? ' +'+(gifts.length-1) : ''}</Text></View>
       <Ionicons name="chevron-forward" size={18} color={ISLAND.green}/>
     </Pressable>
-    <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
-      <View style={{flex:1,justifyContent:'flex-end',alignItems:'center',backgroundColor:'#062d2988'}}>
-        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss" onPress={()=>setOpen(false)}/>
-        <View style={{width:'100%',maxWidth:480,maxHeight:'85%',backgroundColor:'white',borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:38}}>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+      <View style={{flex:1,justifyContent:desktop?'center':'flex-end',alignItems:'center',backgroundColor:'#062d2988'}}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss" onPress={close}/>
+        <View style={{width:'100%',maxWidth:480,maxHeight:'85%',backgroundColor:'white',borderRadius:desktop?28:0,borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:38}}>
           <View style={styles.top}><Text style={styles.title}>Welcome gifts</Text>
-            <Pressable accessibilityRole="button" accessibilityLabel="Close gifts" onPress={()=>setOpen(false)} style={styles.close}><Ionicons name="close" size={22}/></Pressable>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close gifts" onPress={close} style={styles.close}><Ionicons name="close" size={22}/></Pressable>
           </View>
           <ScrollView contentContainerStyle={{gap:14,paddingTop:16}}>
-            {gifts.map(g=>{
-              const v=issued(g.id);
+            {gifts.filter(g=>!ready || ready.gift_id===g.id).map(g=>{
+              const v=ready || issued(g.id);
               return <View key={g.id} style={styles.block}>
+                {ready ? <Celebration /> : <Ionicons name="gift" size={30} color={ISLAND.green}/>}
                 <Text style={styles.label}>{g.title}</Text>
                 <Text style={styles.caption}>{g.description}</Text>
-                {v ? <>
-                  <Text selectable style={[TYPO.cardMono,{color:ISLAND.green}]}>{v.redemption_code}</Text>
+                {ready && v ? <>
+                  <View style={{backgroundColor:'white',padding:16,borderRadius:14,alignItems:'center',gap:6}}>
+                    <Text style={styles.caption}>Show this code to redeem</Text>
+                    <Text selectable style={[TYPO.cardMono,{color:ISLAND.green,fontSize:20}]}>{v.redemption_code}</Text>
+                  </View>
                   <Text style={styles.caption}>{g.redemption_instructions}</Text>
                   <Text style={styles.caption}>Valid until {formatILCDate(v.expires_at,true)}</Text>
+                  <Pressable accessibilityRole="button" style={[styles.join,{backgroundColor:ISLAND.green}]} onPress={close}><Text style={[TYPO.bodyBold,{color:'white'}]}>Done</Text></Pressable>
                 </> : <>
-                  <Text style={styles.caption}>{g.new_member_only ? 'New members' : 'All members'} · Valid for {g.validity_days} days</Text>
-                  <Pressable disabled={pending} accessibilityRole="button" onPress={()=>claim(g.id)} {...motion('control')} style={styles.join}><Text style={styles.link}>{member?'Claim gift':'Sign in or join free'}</Text></Pressable>
+                  <Text style={styles.caption}>{v ? 'Valid until '+formatILCDate(v.expires_at,true) : (g.new_member_only ? 'New members' : 'All members')+' · Valid for '+g.validity_days+' days'}</Text>
+                  <Pressable disabled={!!pending} accessibilityRole="button" onPress={()=>v ? setReady(v) : claim(g.id)}
+                    {...motion('pill')} style={[styles.join,{backgroundColor:ISLAND.green,opacity:pending?.length ? .7 : 1}]}>
+                    <Ionicons name="ticket-outline" size={20} color="white"/>
+                    <Text style={[TYPO.bodyBold,{color:'white'}]}>{pending===g.id?'Claiming…':v?'Reveal gift code':member?'Claim gift':'Sign in or join free'}</Text>
+                  </Pressable>
                 </>}
               </View>;
             })}

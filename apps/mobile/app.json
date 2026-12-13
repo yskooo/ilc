@@ -3,6 +3,8 @@
     "name": "Island Living",
     "slug": "island-living-channel-digital",
     "version": "1.0.0",
+    "web": { "favicon": "./assets/editorial/negros-oriental-turtle.jpg" },
+    "plugins": ["expo-notifications"],
     "orientation": "portrait",
     "icon": "./assets/brand/app-icon.png",
     "userInterfaceStyle": "light",

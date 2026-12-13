@@ -42,8 +42,8 @@ export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showC
         <Pressable {...motion('tile')} key={offer.id} accessibilityRole="button" onPress={() => showCard(offer)}
           accessibilityHint="Show your digital card at the merchant" style={({ pressed }) => [styles.offer, pressed && { opacity: 0.72 }]}>
           <View style={styles.line}>
-            <Text style={styles.badge}>{offer.discount_label}</Text>
-            <Text style={styles.link}>+{offer.points_awarded} pts</Text>
+            <Text style={styles.badge}><Ionicons name="pricetag" size={14} />  {offer.discount_label}</Text>
+            <Text style={styles.link}><Ionicons name="star" color="#B37500" size={16} />  +{offer.points_awarded} pts</Text>
           </View>
           <Text style={styles.title}>{offer.title}</Text>
           {!!offer.description && <Text style={styles.caption}>{offer.description}</Text>}
@@ -51,9 +51,9 @@ export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showC
             {!!offer.merchant_logo && <Image source={{uri:offer.merchant_logo}} style={{width:36,height:36,borderRadius:10}} />}
             <Text style={[styles.caption,{flex:1}]}>{offer.merchant_name} · {offer.city}</Text>
           </View>
-          <View style={styles.line}>
+          <View style={[styles.line, {backgroundColor:ISLAND.mint, padding:13, borderRadius:16, marginTop:6}]}>
             <Text style={styles.link}>Show digital card</Text>
-            <Ionicons name="qr-code-outline" color={ISLAND.blue} size={20} />
+            <Ionicons name="qr-code-outline" color={ISLAND.green} size={20} />
           </View>
         </Pressable>
       ))}
@@ -63,7 +63,7 @@ export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showC
 
 const styles = StyleSheet.create({
   retry: { minHeight: 44, justifyContent: 'center' },
-  link: { ...TYPO.bodyBold, color: ISLAND.blue },
+  link: { ...TYPO.bodyBold, color: ISLAND.green },
   offer: { backgroundColor: 'white', borderRadius: 20, borderWidth: 1, borderColor: '#DEEAE9', padding: 16, gap: 7 },
   line: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
   badge: { ...TYPO.caption, flexShrink: 1, fontWeight: '700', backgroundColor: ISLAND.mint, color: ISLAND.green,

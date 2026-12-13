@@ -1,3 +1,4 @@
+import { sendAnnouncements } from '@/lib/push';
 import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
@@ -17,7 +18,7 @@ async function handleGET(req: NextRequest) {
   }
 }
 
-async function handlePOST(req: NextRequest) {
+async function handlePOST(req: NextRequest, queue:(tokens:string[],campaign:{id:string;title:string;message:string})=>void) {
   try {
     const { errorResponse, user } = requireAdmin(req);
     if (errorResponse) return errorResponse;
@@ -29,6 +30,7 @@ async function handlePOST(req: NextRequest) {
         return NextResponse.json({ error: 'campaign_id is required for broadcast' }, { status: 400 });
       }
       const broadcasted = db.submitNotificationBroadcast(body.campaign_id, user!.id);
+      queue(db.announcementTokens(),broadcasted);
       return NextResponse.json({ success: true, campaign: broadcasted });
     }
 
@@ -56,4 +58,19 @@ async function handlePOST(req: NextRequest) {
 }
 
 export const GET = withStorage(handleGET);
-export const POST = withStorage(handlePOST);
+// Persist the transition out of draft before contacting Expo. A conflicting
+// concurrent request returns 409 without sending a second broadcast.
+export async function POST(req:NextRequest) {
+  let send:undefined | (()=>Promise<Response>);
+  const result = await withStorage(handlePOST)(req,(tokens,campaign)=>{
+    send = async () => {
+      const {expired,summary} = await sendAnnouncements(tokens,campaign);
+      const saved = await withStorage(async ()=>{
+        db.recordTickets(campaign.id,summary,expired);
+        return NextResponse.json({success:true,summary});
+      })();
+      return saved.ok ? saved : NextResponse.json({success:true,summary:summary+' · Result not saved'});
+    };
+  });
+  return result.ok && send ? send() : result;
+}

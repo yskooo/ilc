@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Video, VideoCategory, LocationHierarchyResponse } from '@ilc/shared';
-import { CHANNEL, TYPO } from '../constants/uiTokens';
+import { CHANNEL, ISLAND, TYPO } from '../constants/uiTokens';
 import { ThemeMode } from '../constants/prototypeTheme';
 import { ChannelVideo } from './ChannelVideo';
 
@@ -52,8 +52,8 @@ export function VideoCollection({ collection, videos, categories, locations, the
       contentContainerStyle={styles.chips} style={styles.chipStrip}>
       {[{ id: '', name: label }, ...options].map(({ id, name }) => (
         <Pressable key={id} accessibilityRole="button" accessibilityState={{ selected: selected === id }}
-          onPress={() => select(id)} style={[styles.chip, { backgroundColor: selected === id ? color.ink : color.field }]}>
-          <Text style={[TYPO.bodyMedium, { color: selected === id ? color.background : color.ink }]}>{name}</Text>
+          onPress={() => select(id)} style={[styles.chip, { backgroundColor: selected === id ? ISLAND.green : ISLAND.mint }]}>
+          <Text style={[TYPO.bodyMedium, { color: selected === id ? 'white' : ISLAND.green }]}>{name}</Text>
         </Pressable>
       ))}
     </ScrollView>
@@ -97,8 +97,8 @@ export function VideoCollection({ collection, videos, categories, locations, the
               </View>
               <Pressable accessibilityLabel="Filter by location" accessibilityRole="button"
                 accessibilityState={{ expanded: showPlaces }} onPress={() => setShowPlaces(!showPlaces)}
-                style={[styles.filter, { backgroundColor: showPlaces || region ? color.ink : color.field }]}>
-                <Ionicons name="options-outline" color={showPlaces || region ? color.background : color.ink} size={22} />
+                style={[styles.filter, { backgroundColor: showPlaces || region ? ISLAND.green : ISLAND.mint }]}>
+                <Ionicons name="options-outline" color={showPlaces || region ? 'white' : ISLAND.green} size={22} />
               </Pressable>
             </View>
             {(collection.kind === 'all' || collection.kind === 'search') && categories.length > 0 &&

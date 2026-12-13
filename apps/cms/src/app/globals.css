@@ -2,9 +2,9 @@
 
 :root {
   /* Official Island Living Channel Logo Palette */
-  --palm-green: #006F5B;
+  --palm-green: #00785F;
   --palm-dark: #083819;
-  --palm-light: #EAF3EC;
+  --palm-light: #DFF6EE;
   --channel-red: #E11D24;
   --channel-red-light: #FEE2E2;
   --sun-gold: #EAB308;
@@ -13,24 +13,24 @@
 
   /* Backward-compatible semantic aliases */
   --deep-ocean: #103238;
-  --island-teal: #0E5A2A;
+  --island-teal: #00785F;
   --sky-blue: #15803D;
   --warm-sand: #FACC15;
   --coral-accent: #E11D24;
-  --warm-ivory: #F6F7F5;
+  --warm-ivory: #F7FAFB;
 
   /* Editorial Surfaces & Typography */
-  --ink: #141F18;
-  --muted-text: #57635B;
+  --ink: #102B36;
+  --muted-text: #536A75;
   --surface: #FFFFFF;
   --surface-alt: #F4F7F7;
   --border: #E2E7E3;
-  --border-focus: #0E5A2A;
+  --border-focus: #00785F;
 
   --success: #15803D;
   --warning: #CA8A04;
   --error: #DC2626;
-  --info: #0E5A2A;
+  --info: #00785F;
 
   --shadow-sm: 0 1px 2px 0 rgba(8, 56, 25, 0.04);
   --shadow-md: 0 4px 8px -2px rgba(8, 56, 25, 0.06), 0 2px 4px -2px rgba(8, 56, 25, 0.04);
@@ -424,3 +424,23 @@ button {
 .gift-admin .input-field { font-size:16px; width:100%; }
 .gift-options { display:grid; grid-template-columns:1.45fr 1fr; gap:12px; }
 .gift-admin [role=alert] { color:#ac302a; }
+
+/* Shared viewer and editorial controls */
+.admin-shell :is(button,input,textarea,select) { font-family:inherit; }
+.admin-shell .btn { border-radius:22px; min-height:42px; padding-inline:17px; font-weight:650; }
+.admin-shell .btn-primary { background:var(--palm-green); color:white; }
+.admin-shell .btn-secondary { background:var(--palm-light); color:#005945; border-color:transparent; }
+.admin-shell .input-field { border-radius:13px; min-height:44px; background:#f7fafb; }
+.admin-shell .input-field:focus { background:white; border-color:var(--palm-green); box-shadow:0 0 0 3px #00785f1c; }
+.admin-shell .badge { border-radius:20px; font-weight:650; }
+.admin-shell .card { box-shadow:0 3px 16px #123f3708; border-color:#dfeae7; }
+.admin-shell :focus-visible { outline:3px solid #00785f; outline-offset:3px; }
+.admin-shell table thead th { background:#eff6f4; color:#33594f; }
+.admin-shell table tbody tr:hover { background:#f3fbf8; }
+@media (hover:hover) {
+  .admin-shell .btn-primary:hover { background:#005945; }
+  .admin-shell .btn-secondary:hover { background:#c5eee0; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .admin-shell *, .admin-shell *::before, .admin-shell *::after { transition:none !important; animation:none !important; }
+}

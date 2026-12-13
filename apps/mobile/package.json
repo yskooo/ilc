@@ -16,6 +16,7 @@
     "@expo/metro-runtime": "~3.2.3",
     "@ilc/shared": "file:../../packages/shared",
     "expo": "~51.0.28",
+    "expo-notifications": "^0.28.19",
     "expo-status-bar": "~1.12.1",
     "qrcode-terminal": "0.11.0",
     "react": "18.2.0",
