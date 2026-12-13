@@ -35,7 +35,20 @@ Deno.serve(async req=>{
   const origin=req.headers.get('origin');
   let result;
   try {
-    result=req.method==='OPTIONS'? new Response(null,{status:204}):await handle(req);
+    if (req.method==='OPTIONS') {
+      result=new Response(null,{status:204});
+    } else if (req.method==='POST' && new URL(req.url).pathname.endsWith('/analytics')) {
+      // Explore can report an app open and a banner impression together. Replay
+      // only a rejected analytics commit, with a fresh snapshot and deduplication.
+      for (let attempt=0; attempt<3; attempt++) {
+        result=await handle(attempt===2 ? req : req.clone());
+        if (result.status!==409 || attempt===2) break;
+        await result.body?.cancel();
+        await new Promise(resolve=>setTimeout(resolve,40*(attempt+1)+Math.random()*75));
+      }
+    } else {
+      result=await handle(req);
+    }
   } catch(e) {
     console.error('Route failed',e.name);
     result=Response.json({error:'Request failed. Please retry.'},{status:500});
