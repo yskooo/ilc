@@ -1,3 +1,4 @@
+import { motion } from './WebMotion';
 import React, { useEffect, useRef, useState } from 'react';
 import Animated, { interpolate, runOnJS, useAnimatedReaction, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { displayTitle } from './ChannelVideo';
@@ -89,13 +90,13 @@ export function BusinessSpotlight({ pick, onPlay, refresh, visible, openMerchant
           width={width} reduce={reduce} select={()=>select(slide)} />)}
       </Animated.ScrollView>}
       {slides.length > 1 && (
-        <View style={styles.controls}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Previous promotion" style={styles.arrow}
+        <View style={[styles.controls, width >= 900 && {right:26,bottom:24}]}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Previous promotion" {...motion('arrow')} style={styles.arrow}
             onPress={() => move(-1)}>
             <Ionicons name="chevron-back" size={17} color="white" />
           </Pressable>
           <Text style={styles.count}>{position + 1}/{slides.length}</Text>
-          <Pressable accessibilityRole="button" accessibilityLabel="Next promotion" style={styles.arrow}
+          <Pressable accessibilityRole="button" accessibilityLabel="Next promotion" {...motion('arrow')} style={styles.arrow}
             onPress={()=>move(1)}>
             <Ionicons name="chevron-forward" size={17} color="white" />
           </Pressable>
@@ -117,20 +118,21 @@ function BannerCard({current,i,width,reduce,offset,select}:{
   const fade=useAnimatedStyle(()=>({
     opacity:reduce?1:interpolate(Math.min(1,Math.abs(offset.value/width-i)),[0,1],[1,.64]),
   }));
-  return <Animated.View style={[{width,overflow:'hidden',minHeight:190},fade,
+  const wide = width >= 900;
+  return <Animated.View style={[{width,overflow:'hidden',minHeight:wide ? 324 : 190},fade,
     Platform.OS==='web'?{scrollSnapAlign:'start'} as any:undefined]}>
       <Animated.Image source={current.photo && current.photo !== broken ? { uri: current.photo } : require('../../assets/editorial/island-cove.png')}
         onError={() => setBroken(current.photo || '')} style={[styles.image,photo]} resizeMode="cover" />
       <View style={[styles.shade, !!current.benefit && !current.photo && {backgroundColor: 'rgba(0, 58, 62, 0.48)'}]} />
-      <Pressable accessibilityRole="button" onPress={select} style={styles.body}>
+      <Pressable accessibilityRole="button" onPress={select} {...motion('banner')} style={[styles.body, wide && {paddingHorizontal:52, paddingVertical:32, gap:12}]}>
         <View style={styles.brandRow}>
           {!!current.logo && <Image source={{uri:current.logo}} style={styles.logo}/>}
-          <Text style={styles.brand} numberOfLines={1}>{current.brand}</Text>
+          <Text style={[styles.brand, wide && {fontSize:16}]} numberOfLines={1}>{current.brand}</Text>
         </View>
-        <Text style={[styles.headline, current.title.length > 26 && styles.longTitle]} numberOfLines={3}>{current.title}</Text>
+        <Text style={[styles.headline, current.title.length > 26 && styles.longTitle, wide && styles.hero]} numberOfLines={3}>{current.title}</Text>
         {!!current.city && <Text style={styles.city}>{current.city}</Text>}
-        <View style={styles.cta}>
-          <Text style={styles.ctaText}>{current.action}</Text>
+        <View {...motion('cta')} style={[styles.cta, wide && {paddingHorizontal:20, paddingVertical:13, borderRadius:25, marginTop:12}]}>
+          <Text style={[styles.ctaText, wide && {fontSize:15}]}>{current.action}</Text>
           <Ionicons name="arrow-forward" size={15} color="#064439" />
         </View>
       </Pressable>
@@ -146,6 +148,7 @@ const styles = StyleSheet.create({
   brandRow: { flexDirection:"row", alignItems:"center", gap:8, maxWidth:"96%" },
   logo: {width:34,height:34,borderRadius:10,backgroundColor:"white"},
   brand: { flexShrink:1, ...TYPO.bodyBold, color: '#EBFFED', maxWidth: '100%', fontSize: 13 },
+  hero: { fontSize: 46, lineHeight: 50, letterSpacing: -1.6, maxWidth: '56%' },
   headline: { ...TYPO.h1, fontSize: 25, lineHeight: 28, letterSpacing: -0.8, color: 'white', maxWidth: '75%' },
   longTitle: { maxWidth: '96%', fontSize: 22, lineHeight: 25 },
   city: { ...TYPO.caption, color: 'white' },
@@ -153,5 +156,5 @@ const styles = StyleSheet.create({
   ctaText: { ...TYPO.caption, color: '#064439', fontWeight: '700', flexShrink: 1 },
   controls: { position: 'absolute', right: 9, bottom: 10, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(2,26,33,0.73)', borderRadius: 24 },
   count: { ...TYPO.caption, color: 'white' },
-  arrow: { width: 38, height: 44, alignItems: 'center', justifyContent: 'center' },
+  arrow: { borderRadius:22, width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
 });

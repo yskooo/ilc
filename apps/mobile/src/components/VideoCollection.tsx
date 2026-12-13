@@ -1,3 +1,4 @@
+import { useDesktop } from './WebMotion';
 import React, { useState } from 'react';
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -26,6 +27,7 @@ export function VideoCollection({ collection, videos, categories, locations, the
   const [province, setProvince] = useState('');
   const [city, setCity] = useState('');
   const [topic, setTopic] = useState('');
+  const desktop = useDesktop();
   const color = CHANNEL[theme];
   const heading = collection.kind === 'topic' ? collection.name : collection.kind === 'featured'
     ? 'Featured' : collection.kind === 'search' ? 'Search' : collection.kind === 'location' ? 'Places' : 'All videos';
@@ -68,13 +70,16 @@ export function VideoCollection({ collection, videos, categories, locations, the
         </Text>
       </View>
       <FlatList
+        key={desktop ? 'grid' : 'list'}
+        numColumns={desktop ? 3 : 1}
+        columnWrapperStyle={desktop ? {justifyContent:'flex-start',gap:18} : undefined}
         data={matches}
         keyExtractor={v => v.id}
         initialNumToRender={5}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={styles.list}
+        contentContainerStyle={[styles.list, desktop && {maxWidth:1264,paddingBottom:60}]}
         ListHeaderComponent={
           <View style={styles.head}>
             <Text accessibilityRole="header" style={[TYPO.h1, styles.heading, { color: color.ink }]}>{heading}</Text>
@@ -116,7 +121,7 @@ export function VideoCollection({ collection, videos, categories, locations, the
             )}
           </View>
         }
-        renderItem={({ item }) => <ChannelVideo video={item} onPlay={onPlay} theme={theme} />}
+        renderItem={({ item }) => <View style={desktop && {width:"32%"}}><ChannelVideo video={item} onPlay={onPlay} theme={theme} /></View>}
         ListEmptyComponent={!loading ? (
           <View style={styles.empty}>
             <Ionicons name="film-outline" color={color.muted} size={36} />

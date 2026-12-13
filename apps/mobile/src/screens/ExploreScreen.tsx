@@ -1,3 +1,4 @@
+import { motion, useDesktop } from '../components/WebMotion';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator, AppState, BackHandler, Platform, Pressable, RefreshControl,
@@ -31,6 +32,8 @@ const topics: Record<string, [string, IconName, string, string]> = {
 };
 
 interface ExploreScreenProps {
+  search: boolean;
+  onSearchHandled: () => void;
   theme: ThemeMode;
   reset: number;
   name?: string;
@@ -41,13 +44,16 @@ interface ExploreScreenProps {
 }
 
 export function ExploreScreen({
-  theme, reset, name, onAccount, onOpenPartners, onOpenMembership, onOpenBookings,
+  search, onSearchHandled, theme, reset, name, onAccount, onOpenPartners, onOpenMembership, onOpenBookings,
 }: ExploreScreenProps) {
   const color = CHANNEL[theme];
   const { width: viewport, fontScale } = useWindowDimensions();
   const [expanded, setExpanded] = useState(false);
   const [measured, setMeasured] = useState(0);
-  const width = measured || Math.min(1024, viewport);
+  const desktop = useDesktop();
+  const width = measured || Math.min(1264, viewport);
+  const across = width >= 1140 ? 4 : 3;
+  const preview = Math.floor((width - 32 - 20 * (across - 1)) / across);
   const columns = fontScale > 1.45 || width < 310 ? 2 : width >= 760 ? 8 : 4;
   const tile = Math.floor((width - 32 - (columns - 1) * 10) / columns);
   const card = Math.min(390, Math.round(width * 0.78));
@@ -97,6 +103,13 @@ export function ExploreScreen({
     home.current?.scrollTo({ y: 0, animated: true });
   }, [reset]);
 
+  useEffect(() => {
+    if (!search) return;
+    setPlayer(null);
+    setCollection({ kind: 'search' });
+    onSearchHandled();
+  }, [search, onSearchHandled]);
+
   const back = useCallback(() => {
     if (player) setPlayer(null);
     else if (collection) {
@@ -126,23 +139,23 @@ export function ExploreScreen({
   const featured = videos.filter(v => v.is_featured);
   const tiles = categories.map(c => ({
     key: c.id,
-    art: [c.app_label || c.name, topics[c.name]?.[1] || 'movie-open', topics[c.name]?.[2] || '#008785', topics[c.name]?.[3] || '#A3E6FA'] as [string, IconName, string, string],
+    art: [(tile < 90 && (!c.app_label || c.app_label === c.name) && topics[c.name]?.[0]) || c.app_label || c.name, topics[c.name]?.[1] || 'movie-open', topics[c.name]?.[2] || '#008785', topics[c.name]?.[3] || '#A3E6FA'] as [string, IconName, string, string],
     target: { kind: 'topic', name: c.name } as Collection,
   }));
   if (featured.length) tiles.push({ key: 'featured', art: ['Featured', 'star', '#176BC1', '#A6DAFF'], target: { kind: 'featured' } });
   if (videos.length) tiles.push({ key: 'all', art: ['All videos', 'movie-play', '#00846A', '#8DE2D3'], target: { kind: 'all' } });
 
-  const compactGrid = width < 760 && tiles.length > 8;
+  const compactGrid = tiles.length > 8;
   const visibleTiles = compactGrid && !expanded ? [...tiles.slice(0,6), tiles[tiles.length - 1]] : tiles;
 
   return (
-    <View style={styles.screen} onLayout={event => setMeasured(event.nativeEvent.layout.width)}>
+    <View style={[styles.screen, styles.frame]} onLayout={event => setMeasured(event.nativeEvent.layout.width)}>
       <ScrollView ref={home} showsVerticalScrollIndicator={false}
         style={collection || player ? styles.hidden : styles.screen}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={desktop ? { paddingBottom: 64 } : styles.content}
         refreshControl={<RefreshControl refreshing={loading && refresh > 0} onRefresh={() => setRefresh(n => n + 1)} />}>
-        <Header name={name} onHome={() => home.current?.scrollTo({ y: 0 })} onAccount={onAccount}
-          onSearch={() => setCollection({ kind: 'search' })} />
+        {!desktop && <Header name={name} onHome={() => home.current?.scrollTo({ y: 0 })} onAccount={onAccount}
+          onSearch={() => setCollection({ kind: 'search' })} />}
         <BusinessSpotlight pick={featured[0] || videos[0]} onPlay={play} refresh={refresh + reset} visible={!collection && !player}
           openHotels={onOpenBookings} openMerchants={onOpenPartners} />
 
@@ -157,7 +170,7 @@ export function ExploreScreen({
           </View>
         ) : (
           <>
-            <View style={styles.section}>
+            <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
               <Text accessibilityRole="header" style={[styles.heading, { color: color.ink }]}>Categories</Text>
               <Pressable accessibilityRole="button" onPress={() => setCollection({ kind: 'location' })} style={styles.link}>
                 <Text style={[TYPO.bodyBold, { color: ISLAND.green }]}>By location</Text>
@@ -166,12 +179,12 @@ export function ExploreScreen({
             </View>
             <View style={styles.grid}>
               {visibleTiles.map(({ key, art: [label, icon, tint, accent], target }) => (
-                <Pressable key={key} accessibilityRole="button" accessibilityLabel={target.kind === 'topic' ? target.name : label}
+                <Pressable {...motion('tile')} key={key} accessibilityRole="button" accessibilityLabel={target.kind === 'topic' ? target.name : label}
                   onPress={() => setCollection(target)} style={({ pressed }) => [
                     styles.tile, { width: tile, minHeight: Math.max(74, Math.min(92, tile)), backgroundColor: color.surface },
                     pressed && styles.pressed,
                   ]}>
-                  <View style={styles.symbol}>
+                  <View {...motion("icon")} style={styles.symbol}>
                     <View style={[styles.sun, { backgroundColor: accent }]} />
                     <MaterialCommunityIcons name={icon} size={tile < 76 ? 32 : 37} color={tint} />
                   </View>
@@ -179,31 +192,39 @@ export function ExploreScreen({
                     style={[styles.tileLabel, { color: color.ink, fontSize: tile < 78 ? 12 : 13.5 }]}>{label}</Text>
                 </Pressable>
               ))}
-              {compactGrid && <Pressable accessibilityRole="button" accessibilityLabel={expanded ? 'Fewer categories' : 'More categories'}
+              {compactGrid && <Pressable {...motion("tile")} accessibilityRole="button" accessibilityLabel={expanded ? 'Fewer categories' : 'More categories'}
                 accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)}
                 style={[styles.tile, { width: tile, minHeight: Math.max(74, Math.min(92,tile)), backgroundColor: color.surface }]}>
-                <View style={styles.symbol}><Ionicons name={expanded ? 'chevron-up-circle' : 'ellipsis-horizontal-circle'} size={32} color={ISLAND.blue} /></View>
+                <View {...motion("icon")} style={styles.symbol}><Ionicons name={expanded ? 'chevron-up-circle' : 'ellipsis-horizontal-circle'} size={32} color={ISLAND.blue} /></View>
                 <Text style={[styles.tileLabel, {color: color.ink, fontSize: tile < 78 ? 12 : 13.5}]}>{expanded ? 'Less' : 'More'}</Text>
               </Pressable>}
             </View>
-            <View style={styles.section}>
+            <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
               <Text accessibilityRole="header" style={[styles.heading, { color: color.ink }]}>Latest videos</Text>
               <Pressable accessibilityRole="button" accessibilityLabel="See all videos" onPress={() => setCollection({ kind: 'all' })} style={styles.link}>
                 <Text style={[TYPO.bodyBold, { color: color.link }]}>See all</Text>
                 <Ionicons name="chevron-forward" size={16} color={color.link} />
               </Pressable>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}
+            {desktop ? (
+              <View style={styles.previews}>
+                {videos.slice(0, across * 2).map(video => (
+                  <View key={video.id} style={{ width: preview }}>
+                    <ChannelVideo video={video} theme={theme} onPlay={play} />
+                  </View>
+                ))}
+              </View>
+            ) : <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.rail}
               snapToInterval={card + 14} decelerationRate="fast">
               {videos.slice(0, 6).map(video => (
                 <View key={video.id} style={{ width: card }}>
                   <ChannelVideo video={video} theme={theme} onPlay={play} />
                 </View>
               ))}
-            </ScrollView>
-            {videos.length > 6 && (
+            </ScrollView>}
+            {!desktop && videos.length > 6 && (
               <>
-                <View style={styles.section}>
+                <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
                   <Text accessibilityRole="header" style={[styles.heading, { color: color.ink }]}>More to watch</Text>
                 </View>
                 <View style={styles.rows}>
@@ -215,16 +236,16 @@ export function ExploreScreen({
             )}
           </>
         )}
-        <View style={styles.section}>
+        <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
           <Text accessibilityRole="header" style={[styles.heading, { color: color.ink }]}>Beyond the screen</Text>
         </View>
-        <View style={[styles.services, { backgroundColor: color.surface }]}>
+        <View style={[styles.services, desktop && {flexDirection:"row"}, { backgroundColor: color.surface }]}>
           {([
             ['gift-outline', 'Member rewards', onOpenMembership],
             ['bed-outline', 'Find a stay', onOpenBookings],
             ['storefront-outline', 'Local merchants', () => onOpenPartners()],
           ] as const).map(([icon, label, open]) => (
-            <Pressable key={label} accessibilityRole="button" onPress={open} style={styles.service}>
+            <Pressable key={label} accessibilityRole="button" onPress={open} {...motion('control')} style={[styles.service, desktop && {flex:1,borderRadius:16}]}>
               <Ionicons name={icon} size={21} color={color.link} />
               <Text style={[TYPO.h3, { flex: 1, color: color.ink }]}>{label}</Text>
               <Ionicons name="chevron-forward" size={17} color={color.muted} />
@@ -244,6 +265,8 @@ export function ExploreScreen({
 }
 
 const styles = StyleSheet.create({
+  frame: { width:'100%', maxWidth:1264, alignSelf:'center' },
+  previews: { flexDirection:'row', flexWrap:'wrap', paddingHorizontal:16, gap:20 },
   screen: { flex: 1 },
   hidden: { display: 'none' },
   content: { paddingBottom: 124 },

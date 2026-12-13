@@ -1,3 +1,4 @@
+import { motion } from './WebMotion';
 import React, { useEffect, useState } from 'react';
 import { Image, ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -38,7 +39,7 @@ export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showC
   return (
     <>
       {offers.map(offer => (
-        <Pressable key={offer.id} accessibilityRole="button" onPress={() => showCard(offer)}
+        <Pressable {...motion('tile')} key={offer.id} accessibilityRole="button" onPress={() => showCard(offer)}
           accessibilityHint="Show your digital card at the merchant" style={({ pressed }) => [styles.offer, pressed && { opacity: 0.72 }]}>
           <View style={styles.line}>
             <Text style={styles.badge}>{offer.discount_label}</Text>

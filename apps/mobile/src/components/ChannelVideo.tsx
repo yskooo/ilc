@@ -1,3 +1,4 @@
+import { motion, useDesktop } from './WebMotion';
 import React, { memo, useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,7 +31,7 @@ function Artwork({ video }: { video: Video }) {
   return (
     <View style={styles.art}>
       {uri ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover"
+        <Image {...motion('photo')} source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover"
           onError={() => setFailed(n => n + 1)} />
       ) : <Ionicons name="film-outline" color="#89BEE0" size={32} />}
       <View style={styles.play}>
@@ -54,13 +55,13 @@ export const ChannelVideo = memo(function ChannelVideo({ video, theme, compact, 
   const color = CHANNEL[theme];
   const title = displayTitle(video.title);
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={`Watch ${title}`} onPress={() => onPlay(video)}
+    <Pressable {...motion('video')} accessibilityRole="button" accessibilityLabel={`Watch ${title}`} onPress={() => onPlay(video)}
       style={({ pressed }) => [compact && styles.row, pressed && styles.pressed]}>
       <View style={compact && styles.smallArt}>
         <Artwork video={video} />
       </View>
       <View style={compact ? styles.rowText : styles.caption}>
-        <Text style={[TYPO.h3, styles.title, { color: color.ink }]} numberOfLines={2}>{title}</Text>
+        <Text {...motion('title')} style={[TYPO.h3, styles.title, { color: color.ink }]} numberOfLines={2}>{title}</Text>
         <Text style={[TYPO.footnote, { color: color.muted }]} numberOfLines={1}>
           {video.categories?.join('  ·  ') || 'Island Living Channel'}
         </Text>
@@ -85,6 +86,7 @@ export function VideoDetail({ video, videos, theme, onClose, onPlay }: DetailPro
   const [failed, setFailed] = useState(false);
   const open = () => Linking.openURL(url).catch(() => setFailed(true));
   const title = displayTitle(video.title);
+  const desktop = useDesktop();
   const related = videos.filter(item => item.id !== video.id &&
     item.categories?.some(category => video.categories?.includes(category))).slice(0, 4);
   return (
@@ -96,7 +98,8 @@ export function VideoDetail({ video, videos, theme, onClose, onPlay }: DetailPro
           <Ionicons name="close" size={23} color={color.ink} />
         </Pressable>
       </View>
-      <ScrollView contentContainerStyle={styles.detail}>
+      <ScrollView contentContainerStyle={[styles.detail, desktop && {flexDirection:'row',gap:28}]}>
+        <View style={[{gap:14}, desktop && {flex:1}]}>
         {Platform.OS === 'web' && id ? (
           <YouTubeEmbed embedUrl={`https://www.youtube.com/embed/${id}`} title={title} autoPlay />
         ) : Platform.OS === 'web' && /\.mp4($|\?)/i.test(url) ? (
@@ -125,12 +128,15 @@ export function VideoDetail({ video, videos, theme, onClose, onPlay }: DetailPro
           </Pressable>
         )}
         {(failed || !url) && <Text style={[TYPO.body, { color: color.muted }]}>This video is unavailable.</Text>}
+        </View>
         {related.length > 0 && (
+          <View style={[{gap:14}, desktop && {width:'32%'}]}>
           <Text accessibilityRole="header" style={[TYPO.h2, { marginTop: 10, color: color.ink }]}>Related videos</Text>
-        )}
         {related.map(item => (
           <ChannelVideo key={item.id} video={item} compact theme={theme} onPlay={onPlay} />
         ))}
+          </View>
+        )}
       </ScrollView>
     </View>
   );

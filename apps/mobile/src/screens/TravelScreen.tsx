@@ -1,3 +1,4 @@
+import { useDesktop, motion } from '../components/WebMotion';
 import { formatILCDate } from '@ilc/shared';
 import React from 'react';
 import {
@@ -51,6 +52,7 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
   onSearch,
   onPushToast,
 }) => {
+  const desktop = useDesktop();
   const visibleServiceTabs: TravelServiceType[] = hotelsOnly ? ['Stays'] : SERVICE_TABS;
   const activeType = hotelsOnly ? 'Stays' : query.type;
   const t = PROTOTYPE_THEMES[theme];
@@ -68,18 +70,22 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
     return (
       <View style={{ gap: 14 }}>
         <Text accessibilityRole="header" style={[TYPO.h1, { color: ISLAND.ink, letterSpacing: -1 }]}>Hotels & resorts</Text>
+        <View style={{gap:20, flexDirection:desktop ? 'row' : 'column'}}>
         <Image source={require('../../assets/editorial/island-cove.png')} resizeMode="cover"
-          style={{ width: '100%', height: 144, borderRadius: 21 }} />
+          style={[{borderRadius:21}, desktop ? {flex:1, height:308} : {width:'100%',height:144}]} />
+        <View style={[{gap:14},desktop && {flex:1}]}>
         <RouteSelectorCard theme={theme} serviceType="Stays" from="" to={query.to} date={query.date}
           onChangeFrom={() => {}} onChangeTo={to => onChangeQuery({ to }, true)}
           onChangeDate={date => onChangeQuery({ date }, true)} />
         <Pressable accessibilityRole="button" onPress={() => {
           if (!destination || !query.date) return onPushToast('Bookings', 'Choose a destination and a check-in date.');
           onSearch();
-        }} style={styles.book}>
+        }} {...motion('pill')} style={styles.book}>
           <Feather name="search" size={18} color="white" />
           <Text style={[TYPO.h3, { color: 'white' }]}>Find stays</Text>
         </Pressable>
+        </View>
+        </View>
         {searched && (
           <>
             <Text style={[TYPO.h2, { color: ISLAND.ink }]}>{destination} · {formatILCDate(query.date)}</Text>
@@ -92,7 +98,7 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
             ))}
             {!matches.length && <Text style={[TYPO.body, { color: ISLAND.muted }]}>No local recommendations yet for this destination.</Text>}
             <Text style={[TYPO.body, { color: ISLAND.muted }]}>Enter your destination and dates on Otamigo to check live prices, availability and complete your booking.</Text>
-            <Pressable accessibilityRole="link" onPress={book} style={styles.book}>
+            <Pressable accessibilityRole="link" onPress={book} {...motion('pill')} style={styles.book}>
               <Text style={[TYPO.h3, { color: 'white' }]}>Continue to Otamigo</Text>
               <Feather name="external-link" size={18} color="white" />
             </Pressable>

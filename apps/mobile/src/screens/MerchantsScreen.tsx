@@ -1,3 +1,4 @@
+import { useDesktop, motion } from '../components/WebMotion';
 import React, { useState } from 'react';
 import { Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +34,8 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
   const results = merchants.filter(m => matches(m.city, m.name, m.category, m.province, m.description));
   const deals = offers.filter(o => matches(o.city, o.merchant_name, o.title, o.description));
 
+  const desktop = useDesktop();
+  const split = desktop && deals.length > 0 && results.length > 0;
   return (
     <View style={styles.stack}>
       <Text accessibilityRole="header" style={styles.heading}>Merchants</Text>
@@ -52,9 +55,13 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
           </Pressable>
         ))}
       </ScrollView>
+      <View style={split ? {flexDirection:'row',gap:24} : styles.stack}>
+      <View style={[styles.stack,split && {flex:1}]}>
       {promotions.status}
       {deals.length > 0 && <Text style={styles.sub}>Local offers</Text>}
       <OfferList offers={deals} showCard={showCard} />
+      </View>
+      <View style={[styles.stack,split && {flex:1}]}>
       {directory.status}
       {results.length > 0 && <Text style={styles.sub}>Local businesses</Text>}
       {results.map(m => (
@@ -67,13 +74,15 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
           </View>
         </View>
       ))}
+      </View>
+      </View>
       {!deals.length && !results.length && directory.data && promotions.data && (
         <Text style={styles.caption}>No matches. Try another area or business name.</Text>
       )}
       <View style={styles.callout}>
         <Text style={styles.sub}>Own a local business?</Text>
         <Text style={styles.caption}>Reach viewers in your area. Once approved, you can publish offers and reward visits.</Text>
-        <Pressable accessibilityRole="button" onPress={apply} style={styles.join}>
+        <Pressable accessibilityRole="button" onPress={apply} {...motion('pill')} style={styles.join}>
           <Text style={[TYPO.bodyBold, { color: 'white' }]}>Apply as a merchant</Text>
         </Pressable>
         <Pressable accessibilityRole="link" style={styles.link} onPress={() => Linking.openURL(portal).catch(() => setFailed(true))}>

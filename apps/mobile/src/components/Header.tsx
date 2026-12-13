@@ -1,28 +1,45 @@
+import { motion } from './WebMotion';
+import { TABS, PrototypeTab } from '../constants/prototypeTheme';
 import React from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ISLAND, TYPO } from '../constants/uiTokens';
 
 interface Props {
+  navigation?: { current: PrototypeTab; select: (key: PrototypeTab) => void; card: () => void };
   name?: string;
   onHome: () => void;
   onAccount: () => void;
   onSearch?: () => void;
 }
 
-export function Header({ name, onHome, onAccount, onSearch }: Props) {
+export function Header({ navigation, name, onHome, onAccount, onSearch }: Props) {
   return (
     <View style={styles.header}>
-      <View style={styles.row}>
+      <View style={[styles.row, navigation && { minHeight: 76 }]}>
         <Pressable accessibilityLabel="Island Living Channel home" accessibilityRole="button" onPress={onHome}>
-          <Image accessible={false} source={require('../../assets/brand/ilc-dark.png')} style={styles.logo} resizeMode="contain" />
+          <Image accessible={false} source={require('../../assets/brand/ilc-light.png')} style={styles.logo} resizeMode="contain" />
         </Pressable>
+        {navigation && <View style={styles.nav}>
+          {TABS.map(([key,label]) => {
+            const active = navigation.current === key;
+            return <Pressable key={key} {...motion('control')} accessibilityRole="tab" accessibilityState={{selected:active}}
+              style={styles.item} onPress={() => navigation.select(key)}>
+              <Text style={[TYPO.bodyBold, {color:active ? ISLAND.green : '#465768'}]}>{label}</Text>
+              {active && <View style={styles.line} />}
+            </Pressable>;
+          })}
+        </View>}
         <View style={styles.actions}>
-        {onSearch && <Pressable accessibilityRole="button" accessibilityLabel="Search videos" onPress={onSearch} style={styles.search}>
-          <Ionicons name="search-outline" size={23} color="white" />
+        {navigation && <Pressable {...motion('control')} accessibilityRole="button" accessibilityLabel="Digital card" onPress={navigation.card} style={styles.item}>
+          <Ionicons name="qr-code-outline" size={18} color={ISLAND.green} />
+          <Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>Digital card</Text>
         </Pressable>}
-        <Pressable accessibilityRole="button" onPress={onAccount} style={styles.account}>
-          <Ionicons name="person-circle-outline" color="white" size={26} />
+        {onSearch && <Pressable accessibilityRole="button" accessibilityLabel="Search videos" {...motion('control')} onPress={onSearch} style={styles.search}>
+          <Ionicons name="search-outline" size={23} color={ISLAND.ink} />
+        </Pressable>}
+        <Pressable accessibilityRole="button" {...motion('pill')} onPress={onAccount} style={styles.account}>
+          <Ionicons name="person-outline" color="white" size={17} />
           <Text style={styles.name} numberOfLines={1}>{name || 'Sign in'}</Text>
         </Pressable>
         </View>
@@ -32,12 +49,15 @@ export function Header({ name, onHome, onAccount, onSearch }: Props) {
 }
 
 const styles = StyleSheet.create({
-  header: { backgroundColor: ISLAND.green, paddingHorizontal: 16, paddingVertical: 7, borderBottomLeftRadius: 20, borderBottomRightRadius: 20 },
+  header: { backgroundColor: 'white', borderBottomWidth: 1, borderColor: '#E7EEEF' },
+  nav: { flexDirection:'row', gap:4 },
+  item: { minHeight:44, paddingHorizontal:12, borderRadius:12, flexDirection:'row', alignItems:'center', gap:7 },
+  line: { position:'absolute', bottom:0, left:12, right:12, height:3, backgroundColor:ISLAND.green, borderRadius:2 },
   actions: { flexDirection: 'row', alignItems: 'center', gap: 6, flexShrink: 1 },
-  search: { width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  search: { borderRadius:22, width: 44, height: 44, justifyContent: 'center', alignItems: 'center' },
+  row: { alignSelf:"center", width:"100%", maxWidth:1264, minHeight:64, paddingHorizontal:16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   logo: { width: 119, height: 46 },
-  account: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minHeight: 44, flexShrink: 1, gap: 6 },
-  name: { ...TYPO.bodyBold, color: 'white', flexShrink: 1 },
+  account: { maxWidth:170, backgroundColor:ISLAND.green, borderRadius:24, paddingHorizontal:14, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', minHeight: 44, flexShrink: 1, gap: 6 },
+  name: { ...TYPO.bodyBold, fontSize:14, color: 'white', flexShrink: 1 },
 
 });

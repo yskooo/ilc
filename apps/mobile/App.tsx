@@ -1,3 +1,4 @@
+import { WebMotion, useDesktop } from './src/components/WebMotion';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   BackHandler, Platform, Pressable, SafeAreaView, ScrollView, StatusBar, StyleSheet, Text, View,
@@ -20,9 +21,11 @@ import { authService, AuthResponse } from './src/services/auth';
 type Overlay = { kind: 'welcome' | 'login' | 'application' } | { kind: 'card'; offer?: MerchantOffer };
 
 export default function App() {
+  const desktop = useDesktop();
+  const [search, setSearch] = useState(false);
   const [tab, setTab] = useState<PrototypeTab>('explore');
   const [reset, setReset] = useState(0);
-  const [overlay, setOverlay] = useState<Overlay | null>({ kind: 'welcome' });
+  const [overlay, setOverlay] = useState<Overlay | null>(desktop ? null : { kind: 'welcome' });
   const [member, setMember] = useState<AuthResponse | null>(null);
   const [notice, setNotice] = useState('');
   const [merchantSearch, setMerchantSearch] = useState('');
@@ -77,8 +80,9 @@ export default function App() {
   const name = member?.user.display_name?.split(' ')[0];
   return (
     <SafeAreaView style={styles.outer}>
-      <StatusBar barStyle="light-content" backgroundColor={ISLAND.green} />
-      <View style={[styles.shell, !overlay && tab === 'explore' && styles.wide]}>
+      <WebMotion />
+      <StatusBar barStyle="dark-content" backgroundColor="white" />
+      <View style={[styles.shell, !overlay && styles.wide, desktop && overlay && styles.dialog]}>
         {overlay && (overlay.kind === 'welcome' || overlay.kind === 'login' || (overlay.kind === 'card' && !member)) ? (
           <WelcomeScreen welcome={overlay.kind === 'welcome'} onDismiss={close} onSuccess={data => {
             setMember(data);
@@ -99,14 +103,17 @@ export default function App() {
           </>
         ) : (
           <>
+            {desktop && <Header name={name} onHome={() => select('explore')} onAccount={openAccount}
+              navigation={{current:tab, select, card:() => showCard()}}
+              onSearch={() => { if (tab !== 'explore') select('explore'); setSearch(true); }} />}
             {tab === 'explore' ? (
-              <ExploreScreen theme="light" name={name} onAccount={openAccount} reset={reset}
+              <ExploreScreen search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
                 onOpenPartners={(query = '') => { setMerchantSearch(query); select('partners'); }} onOpenMembership={() => select('rewards')}
                 onOpenBookings={() => select('bookings')} />
             ) : (
               <>
-                <Header name={name} onHome={() => select('explore')} onAccount={openAccount} />
-                <ScrollView ref={scroll} style={styles.body} contentContainerStyle={styles.content}
+                {!desktop && <Header name={name} onHome={() => select('explore')} onAccount={openAccount} />}
+                <ScrollView ref={scroll} style={styles.body} contentContainerStyle={[styles.content, desktop && styles.page]}
                   keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                   {tab === 'partners' && <MerchantsScreen initialSearch={merchantSearch} showCard={showCard} apply={() => setOverlay({ kind: 'application' })} />}
                   {tab === 'rewards' && <ProfileScreen member={member} refresh={reset} showCard={showCard}
@@ -124,7 +131,7 @@ export default function App() {
                 </ScrollView>
               </>
             )}
-            <BottomNav currentTab={tab} onSelectTab={select} onCard={() => showCard()} />
+            {!desktop && <BottomNav currentTab={tab} onSelectTab={select} onCard={() => showCard()} />}
           </>
         )}
         {!!notice && <Text accessibilityRole="alert" style={styles.toast}>{notice}</Text>}
@@ -134,8 +141,10 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  outer: { flex: 1, alignItems: 'center', backgroundColor: Platform.OS === 'web' ? '#E6EFF0' : ISLAND.green },
-  wide: { maxWidth: 1024 },
+  outer: { flex: 1, alignItems: 'center', backgroundColor: 'white' },
+  wide: { maxWidth: '100%' },
+  page: { width:'100%', maxWidth:940, alignSelf:'center', paddingTop:32, paddingBottom:64 },
+  dialog: { marginVertical:24, borderRadius:24, borderWidth:1, borderColor:'#E7EEEF' },
   shell: { flex: 1, width: '100%', maxWidth: 540, backgroundColor: ISLAND.background,
     overflow: 'hidden', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 },
   body: { flex: 1 },

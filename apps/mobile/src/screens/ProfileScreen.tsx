@@ -1,3 +1,4 @@
+import { useDesktop, motion } from '../components/WebMotion';
 import { api } from '../services/api';
 import { Modal } from 'react-native';
 import { WelcomeGift, isGiftEligible, formatILCDate } from '@ilc/shared';
@@ -57,7 +58,7 @@ function Wallet({ member, showCard, refresh }: Pick<Props, 'showCard' | 'refresh
       {code ? (
         <>
           <MembershipCardView name={member.user.display_name} membershipCode={code} onPress={() => showCard()} />
-          <Pressable accessibilityRole="button" onPress={() => showCard()} style={styles.join}>
+          <Pressable accessibilityRole="button" onPress={() => showCard()} {...motion('control')} style={styles.join}>
             <Ionicons name="qr-code-outline" size={18} color={ISLAND.green} />
             <Text style={[TYPO.bodyBold, { color: ISLAND.green }]}>Show cashier QR</Text>
           </Pressable>
@@ -81,6 +82,7 @@ function Wallet({ member, showCard, refresh }: Pick<Props, 'showCard' | 'refresh
 }
 
 export function ProfileScreen({ member, onLogin, onLogout, showCard, refresh }: Props) {
+  const desktop = useDesktop();
   const promotions = useFeed<{ offers: MerchantOffer[] }>('/merchant/offers', refresh);
   return (
     <View style={styles.stack}>
@@ -90,20 +92,26 @@ export function ProfileScreen({ member, onLogin, onLogout, showCard, refresh }: 
           <Text style={styles.link}>Sign out</Text>
         </Pressable>}
       </View>
+      <View style={desktop ? {flexDirection:'row', gap:36} : styles.stack}>
+      <View style={[styles.stack, desktop && {flex:1}]}>
       <GiftSheet key={member?.user.id || "guest"} member={member} refresh={refresh} onLogin={onLogin} />
       {member ? <Wallet member={member} showCard={showCard} refresh={refresh} /> : (
         <>
           <MembershipCardView onPress={onLogin} />
           <Text style={styles.caption}>Use your digital card to claim merchant offers and collect points at checkout.</Text>
-          <Pressable accessibilityRole="button" style={styles.join} onPress={onLogin}>
+          <Pressable accessibilityRole="button" {...motion('control')} style={styles.join} onPress={onLogin}>
             <Text style={[TYPO.bodyBold, { color: ISLAND.green }]}>Sign in or join free</Text>
           </Pressable>
         </>
       )}
+      </View>
+      <View style={[styles.stack, desktop && {flex:1}]}>
       <Text style={styles.label}>Member offers</Text>
       {promotions.status}
       {promotions.data && !promotions.data.offers.length && <Text style={styles.caption}>No active offers right now.</Text>}
       <OfferList offers={promotions.data?.offers || []} showCard={showCard} />
+      </View>
+      </View>
     </View>
   );
 }
@@ -176,7 +184,7 @@ function GiftSheet({member,refresh,onLogin}: Pick<Props,'member'|'refresh'|'onLo
                   <Text style={styles.caption}>Valid until {formatILCDate(v.expires_at,true)}</Text>
                 </> : <>
                   <Text style={styles.caption}>{g.new_member_only ? 'New members' : 'All members'} · Valid for {g.validity_days} days</Text>
-                  <Pressable disabled={pending} accessibilityRole="button" onPress={()=>claim(g.id)} style={styles.join}><Text style={styles.link}>{member?'Claim gift':'Sign in or join free'}</Text></Pressable>
+                  <Pressable disabled={pending} accessibilityRole="button" onPress={()=>claim(g.id)} {...motion('control')} style={styles.join}><Text style={styles.link}>{member?'Claim gift':'Sign in or join free'}</Text></Pressable>
                 </>}
               </View>;
             })}
