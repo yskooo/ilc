@@ -23,12 +23,8 @@ export interface RouteSelectorCardProps {
   onSwapLocations?: () => void;
 }
 
-const VISAYAS_HUBS = [
-  { name: 'Bacolod', code: 'BCD' },
-  { name: 'Iloilo', code: 'ILO' },
-  { name: 'Cebu', code: 'CEB' },
-  { name: 'Boracay', code: 'MPH' },
-];
+import { useFeed } from './Offers';
+import { LocationHierarchyResponse } from '@ilc/shared';
 
 export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
   theme = 'light',
@@ -42,6 +38,8 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
   onSwapLocations,
 }) => {
   const t = PROTOTYPE_THEMES[theme];
+  const places = useFeed<LocationHierarchyResponse>('/locations');
+  const hubs = places.data?.cities || [];
   const isStay = serviceType === 'Stays';
 
   const isDark = theme === 'dark';
@@ -53,7 +51,7 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
   const setQuickDate = (offsetDays: number) => {
     const d = new Date();
     d.setDate(d.getDate() + offsetDays);
-    const iso = d.toISOString().split('T')[0];
+    const iso = new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().split('T')[0];
     onChangeDate(iso);
   };
 
@@ -85,8 +83,8 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
               {isStay ? 'DESTINATION' : 'FROM (ORIGIN)'}
             </Text>
             <TextInput
-              value={from}
-              onChangeText={onChangeFrom}
+              value={isStay ? to : from}
+              onChangeText={isStay ? onChangeTo : onChangeFrom}
               placeholder={isStay ? 'e.g. Bacolod or Iloilo City' : 'Departure city or port'}
               placeholderTextColor={isDark ? 'rgba(255,255,255,0.35)' : '#9AA7A0'}
               style={[
@@ -143,15 +141,15 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
       </View>
 
       {/* Quick Island Hubs */}
-      <View style={styles.hubChipsRow}>
+      {hubs.length > 0 && <View style={styles.hubChipsRow}>
         <Text style={[TYPO.micro, { color: isDark ? 'rgba(255,255,255,0.5)' : '#6B7E72', marginRight: 4 }]}>
-          Popular:
+          Places
         </Text>
-        {VISAYAS_HUBS.map((hub) => (
+        {hubs.map((hub) => (
           <TouchableOpacity
-            key={hub.code}
+            key={hub.id}
             onPress={() => {
-              if (!from || from === hub.name) {
+              if (isStay || !from || from === hub.name) {
                 onChangeTo(hub.name);
               } else {
                 onChangeFrom(hub.name);
@@ -170,7 +168,7 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
             </Text>
           </TouchableOpacity>
         ))}
-      </View>
+      </View>}
 
       <View style={[styles.divider, { backgroundColor: lineBorder }]} />
 
@@ -179,7 +177,7 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
         <View style={styles.dateLabelGroup}>
           <Feather name="calendar" size={16} color="#0B6A2E" style={{ marginRight: 6 }} />
           <Text style={[TYPO.micro, { color: isDark ? 'rgba(255,255,255,0.6)' : '#55665A' }]}>
-            DEPARTURE DATE
+            {isStay ? 'Check-in' : 'Departure date'}
           </Text>
         </View>
 

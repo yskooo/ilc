@@ -58,7 +58,7 @@ interface HomeScreenProps {
   onOpenRegister: () => void;
   onSelectYouTubeVideo?: (video: YouTubeVideoItem) => void;
   onPushToast?: (title: string, msg: string) => void;
-  onSelectTab?: (tab: PrototypeTab) => void;
+  onSelectTab?: (tab: any) => void;
   searchOpen?: boolean;
   onCloseSearch?: () => void;
 }
@@ -207,13 +207,13 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 : 'rgba(11, 106, 46, 0.18)',
             },
             Platform.OS === 'web' &&
-              ({
-                backdropFilter: 'blur(30px) saturate(220%)',
-                WebkitBackdropFilter: 'blur(30px) saturate(220%)',
-                boxShadow: isDark
-                  ? '0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 0 20px -2px rgba(11, 106, 46, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.22)'
-                  : '0 8px 24px -4px rgba(0, 0, 0, 0.10), inset 0 1px 2px rgba(255, 255, 255, 0.95)',
-              } as any),
+            ({
+              backdropFilter: 'blur(30px) saturate(220%)',
+              WebkitBackdropFilter: 'blur(30px) saturate(220%)',
+              boxShadow: isDark
+                ? '0 12px 32px -4px rgba(0, 0, 0, 0.55), 0 0 20px -2px rgba(11, 106, 46, 0.35), inset 0 1px 1.5px rgba(255, 255, 255, 0.22)'
+                : '0 8px 24px -4px rgba(0, 0, 0, 0.10), inset 0 1px 2px rgba(255, 255, 255, 0.95)',
+            } as any),
           ]}
           onPress={() => onSelectTab('live')}
           activeOpacity={0.82}

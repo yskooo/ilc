@@ -1,10 +1,11 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/lib/auth';
 import { db } from '@/lib/db';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
     if (!user) {
@@ -33,8 +34,11 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(_req: NextRequest) {
+async function handlePOST(_req: NextRequest) {
   const response = NextResponse.json({ success: true, message: 'Logged out successfully' });
   response.cookies.delete('ilc_auth_token');
   return response;
 }
+
+export const GET = withStorage(handleGET);
+export const POST = withStorage(handlePOST);

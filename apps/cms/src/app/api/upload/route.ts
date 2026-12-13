@@ -1,3 +1,4 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireAdmin } from '@/lib/auth';
 import fs from 'fs';
@@ -16,11 +17,12 @@ const ALLOWED_MIME_TYPES = new Set([
 
 const MAX_FILE_SIZE = 150 * 1024 * 1024; // 150MB
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const { errorResponse } = requireAdmin(req);
     if (errorResponse) return errorResponse;
 
+    if (process.env.VERCEL) return NextResponse.json({error:'Use a YouTube link for hosted videos. Direct file uploads are unavailable.'},{status:400});
     const formData = await req.formData();
     const file = formData.get('file') as File | null;
 
@@ -72,3 +74,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'File upload failed' }, { status: 500 });
   }
 }
+
+export const POST = withStorage(handlePOST);

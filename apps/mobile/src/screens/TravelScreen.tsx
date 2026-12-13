@@ -1,3 +1,4 @@
+import { formatILCDate } from '@ilc/shared';
 import React from 'react';
 import {
   View,
@@ -5,6 +6,8 @@ import {
   StyleSheet,
   ScrollView,
   Linking,
+  Image,
+  Pressable,
   TouchableOpacity,
 } from 'react-native';
 import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
@@ -14,7 +17,7 @@ import {
   TRAVEL_RESULTS,
   ThemeMode,
 } from '../constants/prototypeTheme';
-import { RADII, SHADOWS, TYPO } from '../constants/uiTokens';
+import { ISLAND, RADII, SHADOWS, TYPO } from '../constants/uiTokens';
 import { ServicePill, TravelServiceType } from '../components/ServicePill';
 import { RouteSelectorCard } from '../components/RouteSelectorCard';
 import { TravelTicketCard } from '../components/TravelTicketCard';
@@ -25,6 +28,7 @@ interface TravelScreenProps {
   theme: ThemeMode;
   query: PrototypeTravelQuery;
   searched: boolean;
+  hotelsOnly?: boolean;
   onChangeQuery: (next: Partial<PrototypeTravelQuery>, resetSearch?: boolean) => void;
   onSearch: () => void;
   onPushToast: (title: string, msg: string) => void;
@@ -32,17 +36,71 @@ interface TravelScreenProps {
 
 const SERVICE_TABS: TravelServiceType[] = ['Ferries', 'Flights', 'Stays'];
 
+const HOTEL_RESULTS: [string, string, string][] = [
+  ['L\'Fisher Hotel Bacolod', '₱4,850 / night', 'Deluxe King · Breakfast included'],
+  ['Seda Capitol Central', '₱5,400 / night', 'Premier Room · City & Lagoon view'],
+  ['Campuestohan Highland Resort', '₱3,900 / night', 'Mountain Cabin · Pool access'],
+];
+
 export const TravelScreen: React.FC<TravelScreenProps> = ({
   theme,
   query,
   searched,
+  hotelsOnly = false,
   onChangeQuery,
   onSearch,
   onPushToast,
 }) => {
+  const visibleServiceTabs: TravelServiceType[] = hotelsOnly ? ['Stays'] : SERVICE_TABS;
+  const activeType = hotelsOnly ? 'Stays' : query.type;
   const t = PROTOTYPE_THEMES[theme];
   const isDark = theme === 'dark';
   const partnerUrl = 'https://otamigo.com';
+
+  if (hotelsOnly) {
+    const destination = query.to.trim();
+    const matches = HOTEL_RESULTS.filter(([name]) =>
+      destination && (name + ' Bacolod Negros Occidental').toLowerCase().includes(destination.toLowerCase()));
+    const book = () => {
+      void analyticsService.trackEvent('booking_initiated', { destination, check_in: query.date, partner: 'Otamigo' });
+      Linking.openURL(partnerUrl).catch(() => onPushToast('Booking', 'Could not open Otamigo. Please try again.'));
+    };
+    return (
+      <View style={{ gap: 14 }}>
+        <Text accessibilityRole="header" style={[TYPO.h1, { color: ISLAND.ink, letterSpacing: -1 }]}>Hotels & resorts</Text>
+        <Image source={require('../../assets/editorial/island-cove.png')} resizeMode="cover"
+          style={{ width: '100%', height: 144, borderRadius: 21 }} />
+        <RouteSelectorCard theme={theme} serviceType="Stays" from="" to={query.to} date={query.date}
+          onChangeFrom={() => {}} onChangeTo={to => onChangeQuery({ to }, true)}
+          onChangeDate={date => onChangeQuery({ date }, true)} />
+        <Pressable accessibilityRole="button" onPress={() => {
+          if (!destination || !query.date) return onPushToast('Bookings', 'Choose a destination and a check-in date.');
+          onSearch();
+        }} style={styles.book}>
+          <Feather name="search" size={18} color="white" />
+          <Text style={[TYPO.h3, { color: 'white' }]}>Find stays</Text>
+        </Pressable>
+        {searched && (
+          <>
+            <Text style={[TYPO.h2, { color: ISLAND.ink }]}>{destination} · {formatILCDate(query.date)}</Text>
+            {matches.length > 0 && <Text style={[TYPO.bodyBold, { color: ISLAND.muted }]}>Stays to look for on Otamigo</Text>}
+            {matches.map(([name]) => (
+              <View key={name} style={styles.stay}>
+                <Feather name="home" color={ISLAND.blue} size={19} />
+                <Text style={[TYPO.h3, { flex: 1, color: ISLAND.ink }]}>{name}</Text>
+              </View>
+            ))}
+            {!matches.length && <Text style={[TYPO.body, { color: ISLAND.muted }]}>No local recommendations yet for this destination.</Text>}
+            <Text style={[TYPO.body, { color: ISLAND.muted }]}>Enter your destination and dates on Otamigo to check live prices, availability and complete your booking.</Text>
+            <Pressable accessibilityRole="link" onPress={book} style={styles.book}>
+              <Text style={[TYPO.h3, { color: 'white' }]}>Continue to Otamigo</Text>
+              <Feather name="external-link" size={18} color="white" />
+            </Pressable>
+          </>
+        )}
+      </View>
+    );
+  }
 
   const handleSwap = () => {
     onChangeQuery({
@@ -70,12 +128,12 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
       <View style={styles.header}>
         <View style={styles.taglineRow}>
           <Text style={[TYPO.micro, { color: '#0B6A2E', letterSpacing: 1.2 }]}>
-            ISLAND LIVING CHANNEL TRAVEL
+            {hotelsOnly ? 'OTAMIGO HOTELS · PHILIPPINES' : 'ISLAND LIVING CHANNEL TRAVEL'}
           </Text>
         </View>
 
         <Text style={[TYPO.h1, { color: t.ink, marginTop: 4 }]}>
-          Travel across the islands
+          {hotelsOnly ? 'Hotels & Resorts across the Philippines' : 'Travel across the islands'}
         </Text>
       </View>
 
@@ -86,13 +144,13 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.serviceScroll}
         >
-          {SERVICE_TABS.map((type) => (
+          {visibleServiceTabs.map((type) => (
             <ServicePill
               key={type}
               label={type}
-              active={query.type === type}
+              active={activeType === type}
               theme={theme}
-              badge={type === 'Ferries' ? 'Fast' : undefined}
+              badge={hotelsOnly ? 'Hotels & Stays' : type === 'Ferries' ? 'Fast' : undefined}
               onPress={() => onChangeQuery({ type: type as any }, true)}
             />
           ))}
@@ -102,7 +160,7 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
       {/* Step 2: Grab-style Route & Date Selector Card */}
       <RouteSelectorCard
         theme={theme}
-        serviceType={query.type}
+        serviceType={activeType}
         from={query.from}
         to={query.to}
         date={query.date}
@@ -114,7 +172,7 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
 
       {/* Step 3: High-Affordance Grab CTA */}
       <ILCButton
-        label={`Find ${query.type} on Otamigo`}
+        label={hotelsOnly ? 'Find Hotels on Otamigo' : `Find ${activeType} on Otamigo`}
         variant="primary"
         size="lg"
         fullWidth
@@ -131,10 +189,10 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
           <View style={styles.resultsHeader}>
             <View>
               <Text style={[TYPO.micro, { color: isDark ? 'rgba(255,255,255,0.5)' : '#7C8E82' }]}>
-                CURATED SCHEDULES
+                {hotelsOnly ? 'FEATURED PROPERTIES' : 'CURATED SCHEDULES'}
               </Text>
               <Text style={[TYPO.h3, { color: t.ink, marginTop: 2 }]}>
-                Recommended {query.type}
+                {hotelsOnly ? 'Recommended Hotels & Stays' : `Recommended ${activeType}`}
               </Text>
             </View>
             <View style={styles.otamigoTag}>
@@ -145,16 +203,16 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
             </View>
           </View>
 
-          {TRAVEL_RESULTS.map(([slot, price, hours]) => (
+          {(hotelsOnly ? HOTEL_RESULTS : TRAVEL_RESULTS).map(([slot, price, hours]) => (
             <TravelTicketCard
               key={slot}
               theme={theme}
-              slot={`${slot} Departure`}
+              slot={hotelsOnly ? slot : `${slot} Departure`}
               price={price}
               duration={hours}
               origin={query.from}
               destination={query.to}
-              serviceType={query.type}
+              serviceType={activeType}
               onBook={() => handleBook(slot, price)}
             />
           ))}
@@ -175,10 +233,12 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
               <Feather name="external-link" size={18} color="#0B6A2E" />
               <View style={{ flex: 1, marginLeft: 10 }}>
                 <Text style={[TYPO.bodyBold, { color: t.ink }]}>
-                  View all live seats on Otamigo
+                  {hotelsOnly ? 'View all live hotels on Otamigo' : 'View all live seats on Otamigo'}
                 </Text>
                 <Text style={[TYPO.caption, { color: isDark ? 'rgba(255,255,255,0.6)' : '#6B7E72' }]}>
-                  More ferry schedules, flight options, and seat choices
+                  {hotelsOnly
+                    ? 'More boutique resorts, city hotels, and member rates'
+                    : 'More ferry schedules, flight options, and seat choices'}
                 </Text>
               </View>
             </View>
@@ -191,6 +251,8 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
 };
 
 const styles = StyleSheet.create({
+  book: { backgroundColor: ISLAND.green, minHeight: 52, borderRadius: 28, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  stay: { backgroundColor: 'white', borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 },
   container: {
     paddingBottom: 20,
   },

@@ -7,11 +7,26 @@ import { Platform, StyleSheet } from 'react-native';
  */
 
 export const FONT_STACK = Platform.select({
-  ios: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif',
-  android: 'Roboto, sans-serif',
-  web: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+  ios: 'System',
+  android: 'sans-serif',
+  web: '"DM Sans", -apple-system, system-ui, sans-serif',
   default: 'System',
 });
+
+export const CHANNEL = {
+  light: { background: '#F7F9FC', surface: '#FFFFFF', ink: '#101F35', muted: '#56677C', link: '#0069BA', field: '#EAF0F6' },
+  dark: { background: '#091525', surface: '#152840', ink: '#F6FAFF', muted: '#B3C7DD', link: '#75C9FF', field: '#1C344F' },
+};
+
+export const ISLAND = {
+  green: '#00785F',
+  mint: '#DFF6EE',
+  blue: '#176BC1',
+  ink: '#102B36',
+  muted: '#536A75',
+  field: '#EFF4F6',
+  background: '#F7FAFB',
+};
 
 export const TYPO = StyleSheet.create({
   // Large Titles (Screen Names)

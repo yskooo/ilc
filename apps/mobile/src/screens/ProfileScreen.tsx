@@ -1,482 +1,189 @@
+import { api } from '../services/api';
+import { Modal } from 'react-native';
+import { WelcomeGift, isGiftEligible, formatILCDate } from '@ilc/shared';
 import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { MemberGift, MerchantOffer, MerchantRedemption } from '@ilc/shared';
 import { MembershipCardView } from '../components/MembershipCardView';
-import {
-  H1,
-  H2,
-  H3,
-  MuteText,
-  PromoBox,
-  ProtoChip,
-} from '../components/PrototypePrimitives';
-import { ILCButton } from '../components/ILCButton';
-import {
-  MERCHANTS,
-  PROTOTYPE_THEMES,
-  PrototypeMerchant,
-  ThemeMode,
-  computeMemberId,
-} from '../constants/prototypeTheme';
-import { RADII, SHADOWS, TYPO } from '../constants/uiTokens';
-import { analyticsService } from '../services/analytics';
+import { PrototypeQrCode } from '../components/PrototypeArtwork';
+import { ISLAND, TYPO } from '../constants/uiTokens';
+import { OfferList, useFeed } from '../components/Offers';
+import { AuthResponse } from '../services/auth';
 
-interface ProfileScreenProps {
-  theme: ThemeMode;
-  isRegistered: boolean;
-  memberName: string;
-  memberEmail: string;
-  gift: { text: string; days: number };
-  city: string;
-  onSelectCity: (city: string) => void;
-  onOpenRegister: () => void;
-  onSelectMerchant: (merchant: PrototypeMerchant) => void;
-  onOpenFullscreenQr: (merchantName?: string) => void;
-  onPushToast: (title: string, msg: string) => void;
+interface Props {
+  member: AuthResponse | null;
+  onLogin: () => void;
+  onLogout: () => void;
+  showCard: (offer?: MerchantOffer) => void;
+  refresh: number;
 }
 
-const CITIES = ['All', 'Bacolod', 'Iloilo', 'Cebu'];
-
-const getCategoryIcon = (category: string): keyof typeof Feather.glyphMap => {
-  switch (category) {
-    case 'Coffee':
-      return 'coffee';
-    case 'Dining':
-      return 'compass';
-    case 'Stay':
-      return 'home';
-    case 'Shopping':
-      return 'shopping-bag';
-    case 'Tours':
-      return 'navigation';
-    case 'Activities':
-      return 'anchor';
-    default:
-      return 'map-pin';
-  }
-};
-
-export const ProfileScreen: React.FC<ProfileScreenProps> = ({
-  theme,
-  isRegistered,
-  memberName,
-  memberEmail,
-  gift,
-  city,
-  onSelectCity,
-  onOpenRegister,
-  onSelectMerchant,
-  onOpenFullscreenQr,
-  onPushToast,
-}) => {
-  const t = PROTOTYPE_THEMES[theme];
-  const isDark = theme === 'dark';
-  const filteredMerchants = MERCHANTS.filter(
-    (m) => city === 'All' || m.c === city
-  );
-  const memberId = computeMemberId(memberEmail);
-
+export function DigitalCard({ member, offer, close }: { member: AuthResponse; offer?: MerchantOffer; close: () => void }) {
+  const width = useWindowDimensions().width;
+  const code = member.membership?.public_membership_code;
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      {/* <H1 theme={theme}>Rewards</H1>
-      <MuteText theme={theme} style={styles.subtitle}>
-        Private member privileges, contactless digital pass, and curated island perks.
-      </MuteText> */}
+    <ScrollView contentContainerStyle={styles.full}>
+      <View style={styles.top}>
+        <Image source={require('../../assets/brand/ilc-light.png')} style={styles.logo} resizeMode="contain" />
+        <Pressable accessibilityRole="button" accessibilityLabel="Close digital card" onPress={close} style={styles.close}>
+          <Ionicons name="close" color={ISLAND.ink} size={24} />
+        </Pressable>
+      </View>
+      <View style={styles.center}>
+        <View style={{ width: '100%' }}>
+          <MembershipCardView name={member.user.display_name} membershipCode={code} />
+        </View>
+        {code && <PrototypeQrCode seed={code} size={Math.min(254, width - 48)} />}
+        <Text selectable style={[TYPO.cardMono, { color: ISLAND.ink }]}>{code}</Text>
+        <Text style={[styles.caption, { textAlign: 'center' }]}>Show this code to the cashier before you pay.</Text>
+      </View>
+      {offer && (
+        <View style={styles.block}>
+          <Text style={styles.label}>{offer.merchant_name}</Text>
+          <Text style={styles.link}>{offer.title} · +{offer.points_awarded} pts</Text>
+          <Text style={styles.caption}>{offer.description}</Text>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
 
-      {/* Guest Card / Digital Pass Preview */}
-      {/* Guest Card / Join Membership Banner (GCash IPO Banner Style) */}
-      {!isRegistered ? (
-        <TouchableOpacity
-          activeOpacity={0.92}
-          onPress={onOpenRegister}
-          style={[
-            styles.joinBannerCard,
-            SHADOWS.card,
-            {
-              borderColor: isDark ? 'rgba(201,220,63,0.3)' : 'rgba(11,106,46,0.18)',
-            },
-          ]}
-        >
-          <Image
-            source={{ uri: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=900&q=80' }}
-            style={styles.joinBannerImage}
-            resizeMode="cover"
-          />
-          <View style={[styles.joinScrim, { backgroundColor: 'rgba(4, 21, 11, 0.65)' }]} />
-
-          <View style={styles.joinCardContent}>
-            <View style={styles.joinTopRow}>
-              <View style={[styles.passBadge, { backgroundColor: '#C9DC3F' }]}>
-                <Text style={[TYPO.micro, { color: '#06240F', fontWeight: '900' }]}>
-                  ILC OBSIDIAN PASS
-                </Text>
-              </View>
-              <MaterialCommunityIcons name="contactless-payment" size={20} color="#C9DC3F" />
+function Wallet({ member, showCard, refresh }: Pick<Props, 'showCard' | 'refresh'> & { member: AuthResponse }) {
+  const points = useFeed<{ points_balance: number; redemptions: MerchantRedemption[] }>('/member/points', refresh);
+  const code = member.membership?.status === 'active' && member.membership.public_membership_code;
+  return (
+    <>
+      {code ? (
+        <>
+          <MembershipCardView name={member.user.display_name} membershipCode={code} onPress={() => showCard()} />
+          <Pressable accessibilityRole="button" onPress={() => showCard()} style={styles.join}>
+            <Ionicons name="qr-code-outline" size={18} color={ISLAND.green} />
+            <Text style={[TYPO.bodyBold, { color: ISLAND.green }]}>Show cashier QR</Text>
+          </Pressable>
+        </>
+      ) : <Text style={styles.caption}>Your digital card is currently inactive.</Text>}
+      {points.status}
+      {points.data && (
+        <View style={styles.block}>
+          <Text style={styles.title}>{points.data.points_balance.toLocaleString()} points</Text>
+          {points.data.redemptions.slice(0, 4).map(visit => (
+            <View key={visit.id} style={styles.top}>
+              <Text style={[styles.caption, { flex: 1 }]}>{visit.merchant_name} · {visit.offer_title}</Text>
+              <Text style={styles.link}>+{visit.points_earned}</Text>
             </View>
-
-            <View style={{ marginVertical: 3 }}>
-              <Text style={styles.joinTitle}>Your contactless digital pass lives here</Text>
-              <Text style={styles.joinSubtitle} numberOfLines={2}>
-                Register free to claim your welcome gift ({gift.text}) and 5% off at verified island merchants.
-              </Text>
-            </View>
-
-            <View style={styles.joinBottomRow}>
-              <View style={styles.joinCtaBtn}>
-                <Text style={styles.joinCtaText}>Create Free Account</Text>
-                <Feather name="arrow-right" size={13} color="#FFFFFF" style={{ marginLeft: 5 }} />
-              </View>
-              <Text style={styles.joinWatermark}>TAP TO JOIN</Text>
-            </View>
-          </View>
-        </TouchableOpacity>
-      ) : (
-        <View style={styles.cardSection}>
-          <View style={styles.cardSectionHeader}>
-            <View>
-              <Text style={[TYPO.micro, { color: '#0B6A2E', letterSpacing: 1 }]}>
-                DIGITAL WALLET PASS
-              </Text>
-              <Text style={[TYPO.h3, { color: t.ink, marginTop: 2 }]}>
-                Obsidian Reserve Card
-              </Text>
-            </View>
-            <TouchableOpacity onPress={() => onOpenFullscreenQr()}>
-              <Text style={[TYPO.caption, { color: '#0B6A2E', fontWeight: '700' }]}>
-                Fullscreen QR ↗
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          <MembershipCardView
-            name={memberName}
-            email={memberEmail}
-            theme={theme}
-            interactive
-            onPress={() => onOpenFullscreenQr()}
-          />
-
-          <TouchableOpacity
-            style={[
-              styles.fullscreenQrHint,
-              { borderColor: t.line, backgroundColor: t.inputBg },
-            ]}
-            onPress={() => onOpenFullscreenQr()}
-            activeOpacity={0.8}
-          >
-            <Feather name="maximize-2" size={14} color="#0B6A2E" />
-            <Text style={[TYPO.bodyMedium, { color: t.ink, fontSize: 13.5 }]}>
-              Tap card to present Fullscreen Cashier QR
-            </Text>
-          </TouchableOpacity>
-
-          {/* Welcome Gift Card */}
-          <View
-            style={[
-              styles.giftCard,
-              {
-                borderColor: t.line,
-                backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : '#F5F9F4',
-              },
-            ]}
-          >
-            <View style={styles.giftIconWrap}>
-              <Feather name="gift" size={18} color="#0B6A2E" />
-            </View>
-            <View style={{ flex: 1 }}>
-              <View style={styles.giftTagRow}>
-                <Text style={[TYPO.micro, { color: '#0B6A2E' }]}>WELCOME GIFT</Text>
-                <Text style={[TYPO.caption, { color: t.mute }]}>Expires in {gift.days}d</Text>
-              </View>
-              <Text style={[TYPO.bodyBold, { color: t.ink, marginTop: 2 }]}>
-                {gift.text}
-              </Text>
-            </View>
-            <ILCButton
-              theme={theme}
-              variant="primary"
-              size="sm"
-              label="Claim"
-              onPress={() => {
-                analyticsService.trackEvent('promotion_clicked', {
-                  promotion_id: 'gift-001',
-                  promotion_title: gift.text,
-                  action: 'claim_welcome_gift',
-                });
-                onPushToast(
-                  'Gift Ready',
-                  `Present code to cashier: ${memberId}`
-                );
-              }}
-            />
-          </View>
+          ))}
         </View>
       )}
 
-      {/* Partner Directory Section */}
-      <View style={styles.directoryHeader}>
-        <View style={styles.directoryTitleRow}>
-          <Text style={[TYPO.micro, { color: '#0B6A2E', letterSpacing: 1 }]}>
-            ISLAND LIVING CHANNEL PARTNERS
-          </Text>
-          <View style={[styles.discountPill, { backgroundColor: '#C9DC3F' }]}>
-            <Text style={[TYPO.micro, { color: '#06240F' }]}>5% OFF ALL</Text>
-          </View>
-        </View>
-        <H2 theme={theme} style={{ marginTop: 4, marginBottom: 2 }}>
-          Curated island perks
-        </H2>
-        <MuteText theme={theme} style={{ marginBottom: 12 }}>
-          Show your digital card before ordering to receive partner rates.
-        </MuteText>
+    </>
+  );
+}
+
+export function ProfileScreen({ member, onLogin, onLogout, showCard, refresh }: Props) {
+  const promotions = useFeed<{ offers: MerchantOffer[] }>('/merchant/offers', refresh);
+  return (
+    <View style={styles.stack}>
+      <View style={styles.top}>
+        <Text accessibilityRole="header" style={styles.title}>Rewards</Text>
+        {member && <Pressable accessibilityRole="button" style={styles.action} onPress={onLogout}>
+          <Text style={styles.link}>Sign out</Text>
+        </Pressable>}
       </View>
-
-      {/* City Chips */}
-      <View style={styles.chipsRow}>
-        {CITIES.map((c) => (
-          <ProtoChip
-            key={c}
-            theme={theme}
-            label={c}
-            active={city === c}
-            onPress={() => onSelectCity(c)}
-          />
-        ))}
-      </View>
-
-      {/* Grouped Merchant Cards Container */}
-      <View
-        style={[
-          styles.merchantsCard,
-          SHADOWS.card,
-          {
-            backgroundColor: isDark ? '#0A2414' : '#FFFFFF',
-            borderColor: t.line,
-          },
-        ]}
-      >
-        {filteredMerchants.map((m, index) => {
-          const isLast = index === filteredMerchants.length - 1;
-          const iconName = getCategoryIcon(m.t);
-
-          return (
-            <TouchableOpacity
-              key={m.id}
-              style={[
-                styles.merchantRow,
-                !isLast && { borderBottomWidth: 1, borderBottomColor: t.line },
-              ]}
-              onPress={() => onSelectMerchant(m)}
-              activeOpacity={0.7}
-            >
-              <View
-                style={[
-                  styles.categoryIconWrap,
-                  {
-                    backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#EAF2E6',
-                    borderColor: t.line,
-                  },
-                ]}
-              >
-                <Feather name={iconName} size={15} color="#0B6A2E" />
-              </View>
-
-              <View style={styles.merchantInfo}>
-                <Text style={[TYPO.bodyBold, { color: t.ink }]}>
-                  {m.n}
-                </Text>
-                <Text style={[TYPO.caption, { color: t.mute, marginTop: 2 }]}>
-                  {m.t} · {m.c} · {m.hours.split('·')[1]?.trim() || m.hours}
-                </Text>
-              </View>
-
-              <View style={styles.merchantRight}>
-                <Feather name="chevron-right" size={17} color={t.mute} />
-              </View>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
+      <GiftSheet key={member?.user.id || "guest"} member={member} refresh={refresh} onLogin={onLogin} />
+      {member ? <Wallet member={member} showCard={showCard} refresh={refresh} /> : (
+        <>
+          <MembershipCardView onPress={onLogin} />
+          <Text style={styles.caption}>Use your digital card to claim merchant offers and collect points at checkout.</Text>
+          <Pressable accessibilityRole="button" style={styles.join} onPress={onLogin}>
+            <Text style={[TYPO.bodyBold, { color: ISLAND.green }]}>Sign in or join free</Text>
+          </Pressable>
+        </>
+      )}
+      <Text style={styles.label}>Member offers</Text>
+      {promotions.status}
+      {promotions.data && !promotions.data.offers.length && <Text style={styles.caption}>No active offers right now.</Text>}
+      <OfferList offers={promotions.data?.offers || []} showCard={showCard} />
     </View>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    paddingBottom: 24,
-  },
-  subtitle: {
-    marginTop: 4,
-  },
-  promoHeaderRow: {
-    flexDirection: 'row',
-    marginBottom: 6,
-  },
-  passBadge: {
-    paddingVertical: 3,
-    paddingHorizontal: 8,
-    borderRadius: RADII.pill,
-  },
-  promoSub: {
-    marginTop: 4,
-    marginBottom: 14,
-  },
-  cardSection: {
-    marginTop: 12,
-  },
-  cardSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 10,
-  },
-  fullscreenQrHint: {
-    marginTop: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    borderRadius: RADII.md,
-    borderWidth: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-  },
-  giftCard: {
-    marginTop: 12,
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    padding: 14,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  giftIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: '#EAF2E6',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  giftTagRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  directoryHeader: {
-    marginTop: 26,
-  },
-  directoryTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  discountPill: {
-    paddingVertical: 2,
-    paddingHorizontal: 7,
-    borderRadius: RADII.pill,
-  },
-  chipsRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 14,
-  },
-  merchantsCard: {
-    borderRadius: RADII.lg,
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    overflow: 'hidden',
-  },
-  merchantRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 14,
-    gap: 12,
-  },
-  categoryIconWrap: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  merchantInfo: {
-    flex: 1,
-  },
-  merchantRight: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  joinBannerCard: {
-    borderRadius: 18,
-    borderWidth: 1,
-    overflow: 'hidden',
-    position: 'relative',
-    height: 156,
-    marginTop: 14,
-  },
-  joinBannerImage: {
-    ...StyleSheet.absoluteFillObject,
-    width: '100%',
-    height: '100%',
-  },
-  joinScrim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(4, 18, 10, 0.78)',
-  },
-  joinCardContent: {
-    flex: 1,
-    padding: 14,
-    justifyContent: 'space-between',
-  },
-  joinTopRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  joinTitle: {
-    ...TYPO.bodyBold,
-    fontSize: 16.5,
-    color: '#FFFFFF',
-    letterSpacing: -0.4,
-  },
-  joinSubtitle: {
-    ...TYPO.footnote,
-    fontSize: 12,
-    color: 'rgba(255,255,255,0.85)',
-    lineHeight: 16,
-    marginTop: 2,
-  },
-  joinBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  joinCtaBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(11, 106, 46, 0.95)',
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: RADII.pill,
-    borderWidth: 0.8,
-    borderColor: 'rgba(201, 220, 63, 0.4)',
-  },
-  joinCtaText: {
-    ...TYPO.caption,
-    fontSize: 12,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.2,
-  },
-  joinWatermark: {
-    ...TYPO.micro,
-    fontSize: 8.5,
-    color: 'rgba(255,255,255,0.6)',
-    letterSpacing: 0.8,
-    fontWeight: '700',
-  },
+  stack: { gap: 14 },
+  top: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  full: { flexGrow: 1, justifyContent: 'space-between', padding: 20, gap: 24, backgroundColor: 'white' },
+  center: { alignItems: 'center', justifyContent: 'center', gap: 12, flexGrow: 1 },
+  close: { height: 44, width: 44, justifyContent: 'center', alignItems: 'center', backgroundColor: ISLAND.field, borderRadius: 22 },
+  logo: { width: 108, height: 44 },
+  title: { ...TYPO.h1, color: ISLAND.ink, letterSpacing: -1 },
+  label: { ...TYPO.h2, color: ISLAND.ink },
+  caption: { ...TYPO.body, color: ISLAND.muted },
+  action: { minHeight: 44, justifyContent: 'center' },
+  link: { ...TYPO.bodyBold, color: ISLAND.blue },
+  join: { flexDirection: 'row', gap: 10, backgroundColor: ISLAND.mint, alignItems: 'center', justifyContent: 'center', minHeight: 45, borderRadius: 25 },
+  block: { backgroundColor: ISLAND.mint, borderRadius: 18, padding: 16, gap: 9 },
 });
+
+
+function GiftSheet({member,refresh,onLogin}: Pick<Props,'member'|'refresh'|'onLogin'>) {
+  const [open,setOpen] = React.useState(false);
+  const [pending,setPending] = React.useState(false);
+  const [error,setError] = React.useState('');
+  const [revision,update] = React.useReducer(n=>n+1,0);
+  const campaigns = useFeed<{gifts:WelcomeGift[]}>('/gifts?view=app',refresh+revision);
+  const wallet = useFeed<{member_gifts:MemberGift[]}>(member ? '/member-gifts' : null,refresh+revision);
+  const issued = (id:string) => wallet.data?.member_gifts.find(v=>v.gift_id===id);
+  const gifts = campaigns.data?.gifts.filter(g=>{
+    if (!member) return true;
+    const voucher = issued(g.id);
+    return voucher ? voucher.status==='active' && Date.parse(voucher.expires_at)>Date.now() :
+      wallet.data && isGiftEligible(g,member.user.created_at);
+  });
+  async function claim(id:string) {
+    if (!member) { setOpen(false); onLogin(); return; }
+    setPending(true);
+    setError('');
+    try {
+      await api.fetch('/member-gifts',{method:'POST',body:JSON.stringify({action:'claim',gift_id:id})});
+      update();
+    } catch(e) { setError(e instanceof Error ? e.message : 'Please try again.'); }
+    finally { setPending(false); }
+  }
+  if (!gifts?.length) return null;
+  return <>
+    <Pressable accessibilityRole="button" onPress={()=>{update(); setOpen(true);}} style={[styles.top,{backgroundColor:'#e4f5ee',borderRadius:18,padding:16,gap:12}]}>
+      <Ionicons name="gift-outline" size={24} color={ISLAND.green}/>
+      <View style={{flex:1}}><Text style={styles.link}>Welcome gifts</Text>
+        <Text numberOfLines={1} style={styles.caption}>{gifts[0].title}{gifts.length>1 ? ' +'+(gifts.length-1) : ''}</Text></View>
+      <Ionicons name="chevron-forward" size={18} color={ISLAND.green}/>
+    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={()=>setOpen(false)}>
+      <View style={{flex:1,justifyContent:'flex-end',alignItems:'center',backgroundColor:'#062d2988'}}>
+        <Pressable style={StyleSheet.absoluteFill} accessibilityLabel="Dismiss" onPress={()=>setOpen(false)}/>
+        <View style={{width:'100%',maxWidth:480,maxHeight:'85%',backgroundColor:'white',borderTopLeftRadius:28,borderTopRightRadius:28,padding:22,paddingBottom:38}}>
+          <View style={styles.top}><Text style={styles.title}>Welcome gifts</Text>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close gifts" onPress={()=>setOpen(false)} style={styles.close}><Ionicons name="close" size={22}/></Pressable>
+          </View>
+          <ScrollView contentContainerStyle={{gap:14,paddingTop:16}}>
+            {gifts.map(g=>{
+              const v=issued(g.id);
+              return <View key={g.id} style={styles.block}>
+                <Text style={styles.label}>{g.title}</Text>
+                <Text style={styles.caption}>{g.description}</Text>
+                {v ? <>
+                  <Text selectable style={[TYPO.cardMono,{color:ISLAND.green}]}>{v.redemption_code}</Text>
+                  <Text style={styles.caption}>{g.redemption_instructions}</Text>
+                  <Text style={styles.caption}>Valid until {formatILCDate(v.expires_at,true)}</Text>
+                </> : <>
+                  <Text style={styles.caption}>{g.new_member_only ? 'New members' : 'All members'} · Valid for {g.validity_days} days</Text>
+                  <Pressable disabled={pending} accessibilityRole="button" onPress={()=>claim(g.id)} style={styles.join}><Text style={styles.link}>{member?'Claim gift':'Sign in or join free'}</Text></Pressable>
+                </>}
+              </View>;
+            })}
+            {!!error && <Text accessibilityRole="alert">{error}</Text>}
+          </ScrollView>
+        </View>
+      </View>
+    </Modal>
+  </>;
+}

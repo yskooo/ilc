@@ -25,7 +25,12 @@ describe('End-to-End Mobile & CMS Integrated API Tests', () => {
     const nextBin = path.resolve(process.cwd(), 'apps/cms/node_modules/next/dist/bin/next');
     serverProcess = spawn(process.execPath, [nextBin, 'start', '-p', String(PORT)], {
       cwd: path.resolve(process.cwd(), 'apps/cms'),
-      env: { ...process.env, PORT: String(PORT) },
+      env: {
+        ...process.env,
+        PORT: String(PORT),
+        JWT_SECRET: 'e2e_test_hmac_secret_key_at_least_32_chars_long',
+        ILC_ALLOW_DEV_SEED_PASSWORDS: 'true',
+      },
     });
 
     serverProcess.stdout?.on('data', (d) => {
@@ -345,5 +350,298 @@ describe('End-to-End Mobile & CMS Integrated API Tests', () => {
       assert.doesNotMatch(act.actorDisplay, /@/, 'Recent activity actorDisplay must never expose member email');
       assert.doesNotMatch(act.summary, /@/, 'Recent activity summary must never expose member email');
     }
+  });
+
+  it('11. Hierarchical locations & categories APIs return Bacolod/Negros Occidental and enforce admin permissions', async () => {
+    const locRes = await fetch(`${BASE_URL}/locations`);
+    assert.strictEqual(locRes.status, 200);
+    const locData = await locRes.json();
+    assert.ok(locData.regions.length >= 1);
+    assert.ok(locData.provinces.some((p) => p.name.includes('Negros Occidental')));
+    assert.ok(locData.cities.some((c) => c.name.includes('Bacolod')));
+
+    const catRes = await fetch(`${BASE_URL}/categories`);
+    assert.strictEqual(catRes.status, 200);
+    const catData = await catRes.json();
+    assert.ok(catData.categories.some((c) => c.name === 'Travel'));
+    assert.ok(catData.categories.some((c) => c.name === 'Food'));
+
+    // Member cannot create locations
+    const badLocRes = await fetch(`${BASE_URL}/locations`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${memberToken}` },
+      body: JSON.stringify({ type: 'region', name: 'Unauthorized Region' }),
+    });
+    assert.strictEqual(badLocRes.status, 403);
+  });
+
+  it('12. Partner Application submission validates, prevents duplicates, and hides internal notes', async () => {
+    // Invalid payload rejected
+    const badRes = await fetch(`${BASE_URL}/partner-applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ business_name: 'X', email: 'not-an-email' }),
+    });
+    assert.strictEqual(badRes.status, 400);
+
+    const payload = {
+      business_name: 'Negros Artisan Roasters',
+      business_category: 'Restaurant / Café',
+      owner_representative: 'Marco Villanueva',
+      email: `marco_${Date.now()}@roasters.ph`,
+      contact_number: '+63 917 888 1234',
+      business_address: 'Lacson Street, Bacolod City',
+      region_id: 'reg-nir-wv',
+      province_id: 'prov-neg-occ',
+      city_id: 'city-bacolod',
+      business_description: 'Specialty Negros coffee roaster and community tasting bar.',
+      website_url: 'https://roasters.ph',
+    };
+
+    const okRes = await fetch(`${BASE_URL}/partner-applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    assert.strictEqual(okRes.status, 201);
+    const okData = await okRes.json();
+    assert.strictEqual(okData.application.status, 'Pending');
+    assert.strictEqual(okData.application.internal_notes, undefined);
+
+    // Duplicate submission rejected
+    const dupRes = await fetch(`${BASE_URL}/partner-applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    assert.strictEqual(dupRes.status, 409);
+  });
+
+  it('13. Two-role RBAC: Content & Review Staff can review applications but cannot manage staff or settings', async () => {
+    const staffEmail = `staff_${Date.now()}@islandlivingchannel.tv`;
+    const createStaffRes = await fetch(`${BASE_URL}/admin/users`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        email: staffEmail,
+        password: 'staffPassword123',
+        display_name: 'Bacolod Reviewer',
+        role: 'staff',
+      }),
+    });
+    assert.strictEqual(createStaffRes.status, 201);
+
+    const staffLoginRes = await fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: staffEmail, password: 'staffPassword123' }),
+    });
+    assert.strictEqual(staffLoginRes.status, 200);
+    const { token: staffToken } = await staffLoginRes.json();
+
+    // Staff CAN list and update partner applications
+    const listRes = await fetch(`${BASE_URL}/partner-applications`, {
+      headers: { Authorization: `Bearer ${staffToken}` },
+    });
+    assert.strictEqual(listRes.status, 200);
+    const { applications } = await listRes.json();
+    assert.ok(applications.length >= 1);
+
+    const targetId = applications[0].id;
+    const updRes = await fetch(`${BASE_URL}/partner-applications/${targetId}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffToken}` },
+      body: JSON.stringify({
+        status: 'Under Review',
+        internal_notes: 'Verified Bacolod business address.',
+      }),
+    });
+    assert.strictEqual(updRes.status, 200);
+    const updData = await updRes.json();
+    assert.strictEqual(updData.application.status, 'Under Review');
+    assert.ok(updData.history.length >= 2);
+
+    // CSV export excludes internal notes
+    const csvRes = await fetch(`${BASE_URL}/partner-applications?format=csv`, {
+      headers: { Authorization: `Bearer ${staffToken}` },
+    });
+    assert.strictEqual(csvRes.status, 200);
+    const csvText = await csvRes.text();
+    assert.ok(csvText.includes('Business Name'));
+    assert.ok(!csvText.includes('Verified Bacolod business address'), 'Internal notes must NOT be exported in CSV');
+
+    // Staff CANNOT access admin user management or settings
+    const forbiddenUsersRes = await fetch(`${BASE_URL}/admin/users`, {
+      headers: { Authorization: `Bearer ${staffToken}` },
+    });
+    assert.strictEqual(forbiddenUsersRes.status, 403);
+
+    const forbiddenSettingsRes = await fetch(`${BASE_URL}/settings`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${staffToken}` },
+      body: JSON.stringify({ brand_name: 'Hacked' }),
+    });
+    assert.strictEqual(forbiddenSettingsRes.status, 403);
+  });
+
+  it('14. YouTube video with Bacolod location filters properly in public Explore API', async () => {
+    const postRes = await fetch(`${BASE_URL}/videos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        title: 'Bacolod Heritage Walk & Chicken Inasal',
+        description: 'Discovering ancestral homes and local dining in Bacolod City.',
+        youtube_url: 'https://www.youtube.com/watch?v=P-iu1vverWQ',
+        status: 'published',
+        is_featured: true,
+        categories: ['Culture & Heritage'],
+        region_id: 'reg-nir-wv',
+        province_id: 'prov-neg-occ',
+        city_id: 'city-bacolod',
+      }),
+    });
+    assert.strictEqual(postRes.status, 201);
+    const { video } = await postRes.json();
+    assert.strictEqual(video.youtube_video_id, 'P-iu1vverWQ');
+
+    const filterRes = await fetch(`${BASE_URL}/videos?city_id=city-bacolod`);
+    assert.strictEqual(filterRes.status, 200);
+    const filterData = await filterRes.json();
+    assert.ok(filterData.videos.some((v) => v.id === video.id));
+  });
+
+  it('15. Merchant Partner Portal: create offer, scan QR pass, record redemption, award points, and enforce RBAC', async () => {
+    // Unauthorized member cannot scan QR or view merchant redemptions
+    const unauthScan = await fetch(`${BASE_URL}/merchant/scan?code=ILC-7B9A-24E8`, {
+      headers: { Authorization: `Bearer ${memberToken}` },
+    });
+    assert.strictEqual(unauthScan.status, 403);
+
+    // Merchant logs in
+    const mLoginRes = await fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'merchant@islandlivingchannel.tv',
+        password: 'merchant123',
+      }),
+    });
+    assert.strictEqual(mLoginRes.status, 200);
+    const { token: merchantToken } = await mLoginRes.json();
+
+    // Merchant creates an offer
+    const offerRes = await fetch(`${BASE_URL}/merchant/offers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${merchantToken}` },
+      body: JSON.stringify({
+        title: '20% Off Sunset Grill Platter',
+        discount_label: '20% OFF',
+        offer_type: 'discount',
+        points_awarded: 40,
+        city: 'Bacolod City',
+      }),
+    });
+    assert.strictEqual(offerRes.status, 201);
+    const { offer } = await offerRes.json();
+
+    // Merchant scans seeded member QR pass
+    const scanRes = await fetch(`${BASE_URL}/merchant/scan?code=ILC-7B9A-24E8`, {
+      headers: { Authorization: `Bearer ${merchantToken}` },
+    });
+    assert.strictEqual(scanRes.status, 200);
+    const scanData = await scanRes.json();
+    assert.strictEqual(scanData.member.valid, true);
+    const prevPoints = scanData.member.points_balance;
+
+    // Merchant records redemption & awards points
+    const redeemRes = await fetch(`${BASE_URL}/merchant/redemptions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${merchantToken}` },
+      body: JSON.stringify({
+        public_membership_code: 'ILC-7B9A-24E8',
+        offer_id: offer.id,
+        receipt_amount: 850,
+      }),
+    });
+    assert.strictEqual(redeemRes.status, 201);
+    const redeemData = await redeemRes.json();
+    assert.strictEqual(redeemData.redemption.points_earned, 40);
+    assert.strictEqual(redeemData.member_points_balance, prevPoints + 40);
+
+    // Admin sees the redemption in monitoring endpoint
+    const adminMonitorRes = await fetch(`${BASE_URL}/merchant/redemptions`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    assert.strictEqual(adminMonitorRes.status, 200);
+    const adminMonitorData = await adminMonitorRes.json();
+    assert.ok(adminMonitorData.summary.totalRedemptions >= 1);
+    assert.ok(adminMonitorData.redemptions.some((r) => r.id === redeemData.redemption.id));
+  });
+
+  it('16. Administrator approval provisions a merchant portal account and merchants cannot redeem another partner’s offer', async () => {
+    const approvedMerchantEmail = `approved_partner_${Date.now()}@example.ph`;
+    const temporaryPassword = 'ApprovedPartner!2026';
+    const applicationRes = await fetch(`${BASE_URL}/partner-applications`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        business_name: 'Talisay Heritage Kitchen',
+        business_category: 'Restaurant / Café',
+        owner_representative: 'Ana Cruz',
+        email: approvedMerchantEmail,
+        contact_number: '+63 917 333 4567',
+        business_address: 'Heritage District, Talisay City',
+        region_id: 'reg-nir-wv',
+        province_id: 'prov-neg-occ',
+        city_id: 'city-bacolod',
+        business_description: 'A local restaurant serving heritage Negrense recipes.',
+      }),
+    });
+    assert.strictEqual(applicationRes.status, 201);
+    const { application } = await applicationRes.json();
+
+    const approvalRes = await fetch(`${BASE_URL}/partner-applications/${application.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${adminToken}` },
+      body: JSON.stringify({
+        status: 'Approved',
+        merchant_password: temporaryPassword,
+        internal_notes: 'Verified business registration and partner terms.',
+      }),
+    });
+    assert.strictEqual(approvalRes.status, 200);
+    const approvalData = await approvalRes.json();
+    assert.strictEqual(approvalData.application.status, 'Approved');
+    assert.strictEqual(approvalData.merchant_account.email, approvedMerchantEmail);
+    assert.strictEqual(approvalData.merchant_account.role, 'merchant');
+    assert.ok(approvalData.application.merchant_user_id);
+
+    const merchantLoginRes = await fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: approvedMerchantEmail, password: temporaryPassword }),
+    });
+    assert.strictEqual(merchantLoginRes.status, 200);
+    const { token: approvedMerchantToken } = await merchantLoginRes.json();
+
+    const ownOfferRes = await fetch(`${BASE_URL}/merchant/offers`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approvedMerchantToken}` },
+      body: JSON.stringify({
+        title: 'Free Kansi Upgrade',
+        discount_label: 'FREE UPGRADE',
+        offer_type: 'reward',
+        points_awarded: 30,
+        city: 'Talisay City',
+      }),
+    });
+    assert.strictEqual(ownOfferRes.status, 201);
+
+    const foreignRedemptionRes = await fetch(`${BASE_URL}/merchant/redemptions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${approvedMerchantToken}` },
+      body: JSON.stringify({ public_membership_code: 'ILC-7B9A-24E8', offer_id: 'offer-001' }),
+    });
+    assert.strictEqual(foreignRedemptionRes.status, 403);
   });
 });

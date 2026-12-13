@@ -12,6 +12,7 @@ export const analyticsService = {
     eventName:
       | 'member_registered'
       | 'member_active'
+      | 'app_opened'
       | 'video_viewed'
       | 'video_engagement'
       | 'video_completed'

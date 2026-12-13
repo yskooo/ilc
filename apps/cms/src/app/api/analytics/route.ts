@@ -1,3 +1,4 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest, requireAdmin } from '@/lib/auth';
@@ -8,6 +9,7 @@ export const dynamic = 'force-dynamic';
 const ALLOWED_EVENTS = new Set([
   'member_registered',
   'member_active',
+  'app_opened',
   'video_viewed',
   'video_engagement',
   'video_completed',
@@ -19,7 +21,7 @@ const ALLOWED_EVENTS = new Set([
   'feedback_submitted',
 ]);
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     // Only authorized administrators can access aggregate analytics
     const { errorResponse } = requireAdmin(req);
@@ -58,7 +60,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
     const body = await req.json();
@@ -115,9 +117,12 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const event = db.trackAnalytics(body.event_name, safeProps, user?.id || body.user_id || null);
+    const event = db.trackAnalytics(body.event_name, safeProps, user?.id || null);
     return NextResponse.json({ success: true, event });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Analytics ingestion error' }, { status: 500 });
   }
 }
+
+export const GET = withStorage(handleGET);
+export const POST = withStorage(handlePOST);

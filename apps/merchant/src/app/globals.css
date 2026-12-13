@@ -1,0 +1,153 @@
+@font-face { font-family: "DM Sans"; src: url("/DMSans.ttf") format("truetype"); font-weight: 100 1000; font-display: swap }
+:root { --ink:#102d33; --muted:#536d73; --green:#007359; --soft:#e0f5ec; --blue:#1766b1; --line:#dce8e6; --bg:#f3f7f6 }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--bg); font:15px/1.45 "DM Sans",system-ui,sans-serif }
+h1,h2,h3,p { margin:0; overflow-wrap:anywhere }
+h1,h2,h3 { line-height:1.15; letter-spacing:-.035em }
+h1 { font-size:clamp(26px,3vw,36px) }
+h2 { font-size:22px }
+h3 { font-size:17px }
+p { color:var(--muted) }
+a { color:var(--green); font-weight:700 }
+button,input,select,textarea { font:inherit; color:inherit; min-width:0 }
+button { cursor:pointer; background:none; border:0; padding:0; min-height:44px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; gap:8px; border-radius:14px; transition:background .15s,transform .15s }
+button:active { transform:scale(.98) }
+button:disabled { cursor:default; opacity:.54 }
+button:focus-visible,input:focus,select:focus,textarea:focus,a:focus-visible { outline:3px solid #6cb5eb; outline-offset:2px }
+svg { flex:none }
+.primary,.ghost,.square,.scan { padding:0 17px; min-height:46px }
+.primary { background:var(--green); color:white }
+.primary:hover { background:#005941 }
+.ghost,.square { border:1px solid var(--line); background:#fff }
+.square { width:46px; padding:0 }
+.ghost:hover,.square:hover,nav button:hover { background:var(--soft) }
+.text { color:var(--green); font-size:14px; white-space:nowrap }
+.text:hover { text-decoration:underline }
+input,select,textarea { width:100%; background:#f8fafb; padding:12px 14px; border:1px solid #cfdddc; border-radius:13px; font-size:16px; font-weight:450; min-height:48px }
+label { display:grid; gap:7px; font-size:14px; font-weight:650; min-width:0 }
+form { display:grid; gap:16px }
+.logo { display:block; width:114px; height:auto }
+.entry { min-height:100vh; min-height:100dvh; display:grid; grid-template-columns:1.05fr 1fr; padding:18px; background:white }
+.welcomePhoto { display:flex; align-items:flex-end; padding:clamp(28px,5vw,80px); border-radius:30px; color:white;
+  background:linear-gradient(0deg,#002f32ee,transparent 69%),url('/island-cove.png') center / cover }
+.welcomePhoto span { font-weight:650; font-size:17px }
+.welcomePhoto h1 { margin:16px 0; line-height:1.04; letter-spacing:-.05em; font-size:clamp(38px,4.5vw,74px) }
+.welcomePhoto p { font-size:18px; max-width:420px; color:#f1fbfa }
+.access { display:grid; place-items:center; padding:36px }
+.loginCard { width:100%; max-width:396px }
+.loginCard .logo { width:140px; margin-bottom:42px }
+.loginCard h2 { font-size:34px; margin-bottom:8px }
+.loginCard form { margin:28px 0 24px; gap:20px }
+.loginCard .primary { margin-top:4px; min-height:52px; border-radius:30px }
+.password { position:relative }
+.password input { padding-right:50px }
+.password button { position:absolute; top:3px; right:5px; width:44px; color:var(--muted) }
+.help { font-size:14px }
+.wrap { max-width:1160px; width:calc(100% - 80px); margin:auto }
+.header { border-bottom:1px solid var(--line); background:white }
+.nav,.identity,nav,.buttons,.headline,.panelHeading,.eyebrow,.filters,.visit,.empty { display:flex; align-items:center }
+.nav,.headline,.panelHeading,.visit { justify-content:space-between; gap:16px }
+.nav { min-height:82px }
+.identity { gap:16px; color:var(--green); font-weight:700 }
+.identity span { padding-left:16px; border-left:1px solid var(--line) }
+nav { gap:5px }
+nav button,.filters button { padding:0 18px; color:var(--muted); border-radius:26px }
+nav .current,.filters button[aria-pressed=true] { background:var(--soft); color:var(--green) }
+.dashboard { padding:34px 0 65px; display:grid; grid-template-columns:minmax(0,1fr); gap:21px }
+.headline h1 { margin-top:6px }
+.eyebrow { font-weight:700; gap:7px; color:var(--green) }
+.buttons { gap:10px; flex:none }
+.notice,.error { padding:14px 16px; border-radius:14px; background:#dcf6e5; color:#00523b; font-weight:600 }
+.error { color:#9e2230; background:#ffebee }
+.stats,.columns,.pair { display:grid; gap:16px; grid-template-columns:repeat(2,minmax(0,1fr)) }
+.stats { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.stats article,.panel { background:white; border-radius:22px; border:1px solid var(--line); box-shadow:0 4px 16px #053b3305 }
+.stats article { padding:21px; display:flex; gap:14px; align-items:center; min-width:0 }
+.stats p { font-size:14px; font-weight:550 }
+.stats strong { font-size:30px; line-height:1.13; letter-spacing:-.04em; font-variant-numeric:tabular-nums }
+.statIcon { flex:none; width:44px; height:44px; display:grid; place-items:center; border-radius:15px; background:var(--soft); color:var(--green) }
+.stats article:nth-child(even) .statIcon { background:#e7f1ff; color:var(--blue) }
+.panel { padding:24px; min-width:0 }
+.panelHeading { min-height:40px; margin-bottom:12px }
+.checkout { background:linear-gradient(120deg,#003e36,#086652); color:white; border:0; display:flex; flex-direction:column }
+.checkout p { color:#d2f1e6; margin-bottom:21px }
+.checkout .panelHeading { margin-bottom:5px }
+.checkout .panelHeading svg { width:29px; height:29px; color:#d6ffa5 }
+.scan { color:#123f33; background:#d5f99c; min-height:54px; margin-top:auto }
+.scan:hover { background:#bafa82 }
+.checkout video { width:100%; max-height:270px; background:#102b36; border-radius:14px }
+.checkout .text { color:white }
+.verify { display:grid; grid-template-columns:1fr auto; gap:8px; margin-top:14px }
+.verify input,.customer select,.customer .ghost { color:var(--ink) }
+.verify .primary,.customer .primary { border:1px solid #ffffff66 }
+.customer { margin-top:18px; border-top:1px solid #ffffff38; padding-top:15px }
+.preview { position:relative; isolation:isolate; border-radius:19px; overflow:hidden; color:white; background:#005541 }
+.preview img,.preview::before { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; z-index:-2 }
+.preview::before { content:""; background:linear-gradient(90deg,#00272aee,#00272a88 52%,#00272a08); z-index:-1 }
+.preview>div { display:grid; align-content:center; gap:6px; padding:18px; min-height:170px; max-width:380px }
+.preview span,.preview strong { display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere }
+.preview span { font-size:14px; font-weight:650 }
+.preview strong { font-size:25px; line-height:1.12; letter-spacing:-.03em; width:85% }
+.preview b { padding:7px 13px; color:#064439; border-radius:20px; background:white; justify-self:start; font-size:12px; display:flex; gap:7px; align-items:center; margin-top:6px }
+.preview svg { width:15px; height:15px }
+.foot { margin-top:12px; font-size:14px }
+.empty { min-height:110px; padding:22px; text-align:center; background:#f6f9f9; color:var(--muted); border-radius:16px; justify-content:center; gap:10px }
+.visit,.offer { padding:18px 0; border-top:1px solid var(--line); font-size:14px }
+.visit>div { flex:1 }
+.visit b,.live { color:var(--green) }
+time { color:var(--muted) }
+.offer { display:grid; gap:16px; align-items:center; grid-template-columns:135px minmax(0,1fr) 75px 104px }
+.filters { margin-bottom:16px }
+.tag,.live,.paused { border-radius:14px; padding:6px 12px; font-size:13px; font-weight:700; justify-self:start; overflow-wrap:anywhere }
+.tag { color:var(--blue); background:#eaf3ff }
+.live { background:var(--soft) }
+.paused { background:#f1f3f5; color:var(--muted) }
+dialog { width:min(100% - 26px,510px); max-width:none; max-height:92dvh; border:0; padding:24px; border-radius:24px; color:var(--ink); overscroll-behavior:contain }
+dialog::backdrop { background:#04232380; backdrop-filter:blur(4px) }
+body:has(dialog[open]) { overflow:hidden }
+@media(max-width:940px){
+  .wrap { width:calc(100% - 40px) }
+  .stats article { padding:15px; gap:9px }
+  .statIcon { width:36px; height:36px }
+  .stats { gap:10px }
+  .panel { padding:18px }
+  .identity span { display:none }
+}
+@media(max-width:760px){
+  .entry { display:block; padding:0 }
+  .welcomePhoto { min-height:clamp(145px,25vh,245px); border-radius:0 0 28px 28px; background-image:url('/island-cove.png') }
+  .welcomePhoto>div { display:none }
+  .access { padding:24px }
+  .loginCard .logo { margin-bottom:20px; width:112px }
+  .loginCard h2 { font-size:28px }
+  .loginCard form { margin:20px 0; gap:15px }
+  .wrap { width:calc(100% - 32px) }
+  .nav { flex-wrap:wrap; padding:12px 0; gap:10px }
+  nav { order:3; width:100% }
+  nav button,.filters button { padding:0 10px; font-size:14px; flex:1 }
+  .nav .ghost { font-size:13px; padding:0 12px }
+  .identity .logo { width:100px }
+  .dashboard { gap:14px; padding-top:22px }
+  .stats { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .stats article { padding:13px; border-radius:17px }
+  .stats p { font-size:12px }
+  .stats strong { font-size:24px }
+  .headline { align-items:flex-start; flex-direction:column; gap:14px }
+  .buttons { width:100%; flex-direction:row-reverse }
+  .buttons .primary { flex:1 }
+  .columns { grid-template-columns:minmax(0,1fr) }
+  .panelHeading { gap:8px }
+  .panelHeading h2 { font-size:19px }
+  .visit { flex-wrap:wrap; gap:6px }
+  .visit time { width:100%; order:3; font-size:12px }
+  .offer { grid-template-columns:minmax(0,1fr) 90px; gap:10px }
+  .offer>div { grid-area:2/1 }
+  .offer button { padding:0 10px }
+  .paused,.live { justify-self:end }
+  dialog { padding:17px }
+  .pair { gap:10px }
+  .statIcon { width:31px; height:31px; border-radius:11px }
+  .empty { flex-direction:column }
+}
+@media(max-width:360px){.statIcon { display:none }.pair { grid-template-columns:1fr }}
+@media(prefers-reduced-motion:reduce){button { transition:none }}

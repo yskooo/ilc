@@ -161,10 +161,10 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
             borderBottomColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.06)',
           },
           Platform.OS === 'web' &&
-            ({
-              backdropFilter: 'blur(20px)',
-              WebkitBackdropFilter: 'blur(20px)',
-            } as any),
+          ({
+            backdropFilter: 'blur(20px)',
+            WebkitBackdropFilter: 'blur(20px)',
+          } as any),
         ]}
       >
         <View style={styles.playerHeaderBadgeRow}>
@@ -203,7 +203,7 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
               styles.liveBox,
               isShort ? { height: 420, alignItems: 'center', backgroundColor: '#000000' } : { aspectRatio: 16 / 9, height: undefined },
               Platform.OS === 'web' &&
-                ({ boxShadow: '0 20px 40px rgba(0,0,0,0.4)' } as any),
+              ({ boxShadow: '0 20px 40px rgba(0,0,0,0.4)' } as any),
             ]}
           >
             <YouTubeEmbed
@@ -218,7 +218,7 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
             style={[
               styles.liveBox,
               Platform.OS === 'web' &&
-                ({ boxShadow: '0 20px 40px rgba(0,0,0,0.4)' } as any),
+              ({ boxShadow: '0 20px 40px rgba(0,0,0,0.4)' } as any),
             ]}
           >
             <SceneBackground index={video.sceneIndex ?? index} style={{ flex: 1 }}>
@@ -227,7 +227,7 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
                   style={[
                     styles.playCircle,
                     Platform.OS === 'web' &&
-                      ({ backdropFilter: 'blur(8px)' } as any),
+                    ({ backdropFilter: 'blur(8px)' } as any),
                   ]}
                   onPress={() => setPlaying(!playing)}
                   activeOpacity={0.8}
@@ -270,7 +270,7 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
                 styles.smallTagPill,
                 { backgroundColor: 'rgba(239, 68, 68, 0.15)', borderWidth: 1, borderColor: '#ef4444' },
               ]}
-              onPress={() => Linking.openURL(video.videoUrl!).catch(() => {})}
+              onPress={() => Linking.openURL(video.videoUrl!).catch(() => { })}
             >
               <Text style={[styles.smallTagText, { color: '#ef4444', fontWeight: '700' }]}>
                 Watch on YouTube ↗
@@ -308,11 +308,11 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({
               borderColor: isDark ? 'rgba(201, 220, 63, 0.35)' : 'rgba(11, 106, 46, 0.2)',
             },
             Platform.OS === 'web' &&
-              ({
-                boxShadow: isDark
-                  ? '0 12px 30px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.12)'
-                  : '0 6px 20px rgba(0, 0, 0, 0.06)',
-              } as any),
+            ({
+              boxShadow: isDark
+                ? '0 12px 30px rgba(0, 0, 0, 0.4), inset 0 1px 1px rgba(255, 255, 255, 0.12)'
+                : '0 6px 20px rgba(0, 0, 0, 0.06)',
+            } as any),
           ]}
         >
           {/* Top row: Badge & Verified Tag */}
@@ -1066,6 +1066,7 @@ interface FullscreenQrModalProps {
   theme: ThemeMode;
   memberName: string;
   memberEmail: string;
+  membershipCode?: string;
   merchantName?: string;
   onClose: () => void;
 }
@@ -1074,11 +1075,12 @@ export const FullscreenQrModal: React.FC<FullscreenQrModalProps> = ({
   theme,
   memberName,
   memberEmail,
+  membershipCode,
   merchantName,
   onClose,
 }) => {
   const t = PROTOTYPE_THEMES[theme];
-  const memberId = computeMemberId(memberEmail);
+  const memberId = membershipCode || computeMemberId(memberEmail);
 
   return (
     <View
@@ -1121,7 +1123,7 @@ export const FullscreenQrModal: React.FC<FullscreenQrModalProps> = ({
         )}
 
         <View style={styles.qrBigWrapper}>
-          <PrototypeQrCode seed={memberEmail || 'guest'} size={210} />
+          <PrototypeQrCode seed={memberId || 'guest'} size={210} />
         </View>
 
         <Text style={[styles.qrMemberName, { fontFamily: SERIF_FONT }]}>
@@ -1284,7 +1286,7 @@ interface SlideOutDrawerProps {
   theme: ThemeMode;
   onClose: () => void;
   onNavigateCategory: (cat: VideoCategoryFilter) => void;
-  onNavigateTab: (tab: PrototypeTab) => void;
+  onNavigateTab: (tab: any) => void;
   onOpenInbox: () => void;
   onOpenOnboarding: () => void;
 }
@@ -1306,79 +1308,79 @@ export const SlideOutDrawer: React.FC<SlideOutDrawerProps> = ({
     icon: React.ComponentProps<typeof Feather>['name'];
     action: () => void;
   }[] = [
-    {
-      label: 'Philippines',
-      sub: 'Archipelago documentaries & island guides',
-      icon: 'compass',
-      action: () => {
-        onNavigateCategory('Philippines');
-        onClose();
+      {
+        label: 'Philippines',
+        sub: 'Archipelago documentaries & island guides',
+        icon: 'compass',
+        action: () => {
+          onNavigateCategory('Philippines');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'International',
-      sub: 'Global coastal & lifestyle stories',
-      icon: 'globe',
-      action: () => {
-        onNavigateCategory('International');
-        onClose();
+      {
+        label: 'International',
+        sub: 'Global coastal & lifestyle stories',
+        icon: 'globe',
+        action: () => {
+          onNavigateCategory('International');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'Hotels & Resorts',
-      sub: 'Boutique stays & beach sanctuaries',
-      icon: 'home',
-      action: () => {
-        onNavigateCategory('Hotels & Resorts');
-        onClose();
+      {
+        label: 'Hotels & Resorts',
+        sub: 'Boutique stays & beach sanctuaries',
+        icon: 'home',
+        action: () => {
+          onNavigateCategory('Hotels & Resorts');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'Videos',
-      sub: 'Full on-demand film catalog',
-      icon: 'play-circle',
-      action: () => {
-        onNavigateCategory('All');
-        onClose();
+      {
+        label: 'Videos',
+        sub: 'Full on-demand film catalog',
+        icon: 'play-circle',
+        action: () => {
+          onNavigateCategory('All');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'Food & Culinary',
-      sub: 'Regional flavors & street food crawls',
-      icon: 'coffee',
-      action: () => {
-        onNavigateCategory('Food');
-        onClose();
+      {
+        label: 'Food & Culinary',
+        sub: 'Regional flavors & street food crawls',
+        icon: 'coffee',
+        action: () => {
+          onNavigateCategory('Food');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'Festivals & Live TV',
-      sub: '24/7 stream & cultural celebrations',
-      icon: 'radio',
-      action: () => {
-        onNavigateTab('live');
-        onClose();
+      {
+        label: 'Festivals & Live TV',
+        sub: '24/7 stream & cultural celebrations',
+        icon: 'radio',
+        action: () => {
+          onNavigateTab('live');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'Partner Rewards (5% Off)',
-      sub: 'Digital member card & merchant directory',
-      icon: 'gift',
-      action: () => {
-        onNavigateTab('rewards');
-        onClose();
+      {
+        label: 'Partner Rewards (5% Off)',
+        sub: 'Digital member card & merchant directory',
+        icon: 'gift',
+        action: () => {
+          onNavigateTab('rewards');
+          onClose();
+        },
       },
-    },
-    {
-      label: 'Otamigo Travel',
-      sub: 'Book flights, ferries & island stays',
-      icon: 'send',
-      action: () => {
-        onNavigateTab('travel');
-        onClose();
+      {
+        label: 'Otamigo Travel',
+        sub: 'Book flights, ferries & island stays',
+        icon: 'send',
+        action: () => {
+          onNavigateTab('travel');
+          onClose();
+        },
       },
-    },
-  ];
+    ];
 
   return (
     <View style={styles.drawerOverlay}>

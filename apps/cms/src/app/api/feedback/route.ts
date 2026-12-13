@@ -1,3 +1,4 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest, requireMember } from '@/lib/auth';
@@ -5,7 +6,7 @@ import { validateFeedbackInput } from '@ilc/shared';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
     if (!user) {
@@ -29,7 +30,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const { errorResponse, user } = requireMember(req);
     if (errorResponse) return errorResponse;
@@ -55,3 +56,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'Failed to submit feedback' }, { status: 500 });
   }
 }
+
+export const GET = withStorage(handleGET);
+export const POST = withStorage(handlePOST);

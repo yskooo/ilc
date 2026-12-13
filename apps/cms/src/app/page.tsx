@@ -1,51 +1,94 @@
 'use client';
 
+import { formatILCDate } from '@ilc/shared';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import {
   UserProfile,
   Video,
   VideoCategory,
-  WelcomeGift,
-  MemberGift,
   NotificationCampaign,
   CampaignLocation,
   Feedback,
   SanitizedMemberProfile,
   AuditEvent,
+  LocationRegion,
+  LocationProvince,
+  LocationCity,
+  PartnerApplication,
 } from '@ilc/shared';
 import AnalyticsInsightsModule from './components/AnalyticsInsightsModule';
+import PartnerApplicationsModule from './components/PartnerApplicationsModule';
+import CategoriesLocationsModule from './components/CategoriesLocationsModule';
+import StaffUsersModule from './components/StaffUsersModule';
+import WelcomeGiftsModule from './components/WelcomeGiftsModule';
+import MerchantPortalModule from './components/MerchantPortalModule';
 
 export default function CMSDashboard() {
   // --- AUTH STATE ---
   const [user, setUser] = useState<UserProfile | null>(null);
   const [token, setToken] = useState<string>('');
   const [authLoading, setAuthLoading] = useState(true);
-  const [loginEmail, setLoginEmail] = useState('admin@islandlivingchannel.tv');
-  const [loginPassword, setLoginPassword] = useState('admin123');
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
 
   // --- NAVIGATION ---
   const [activeTab, setActiveTab] = useState<
-    'dashboard' | 'analytics' | 'vod' | 'gifts' | 'notifications' | 'locations' | 'feedback' | 'members' | 'settings'
+    | 'dashboard'
+    | 'analytics'
+    | 'vod'
+    | 'categories'
+    | 'hierarchy'
+    | 'applications'
+    | 'merchants'
+    | 'gifts'
+    | 'notifications'
+    | 'locations'
+    | 'feedback'
+    | 'members'
+    | 'staff'
+    | 'settings'
   >('dashboard');
+
+  useEffect(() => {
+    if (!user) return;
+    const refresh = () => {
+      if (activeTab === 'dashboard' || activeTab === 'members') void fetchMembers();
+      if (activeTab === 'dashboard' || activeTab === 'vod') void fetchVideos();
+      if (activeTab === 'dashboard') void fetchPartnerApplications();
+    };
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, [user, activeTab]);
+
+  const isAdministrator = user?.role === 'admin' || user?.role === 'super_admin';
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeMenu = (event: KeyboardEvent) => { if (event.key === 'Escape') setMenuOpen(false); };
+    window.addEventListener('keydown', closeMenu);
+    return () => window.removeEventListener('keydown', closeMenu);
+  }, [menuOpen]);
 
   // --- DATA STATES ---
   const [videos, setVideos] = useState<Video[]>([]);
   const [categories, setCategories] = useState<VideoCategory[]>([]);
+  const [regions, setRegions] = useState<LocationRegion[]>([]);
+  const [provinces, setProvinces] = useState<LocationProvince[]>([]);
+  const [cities, setCities] = useState<LocationCity[]>([]);
+  const [partnerApplications, setPartnerApplications] = useState<PartnerApplication[]>([]);
   const [vodFilterStatus, setVodFilterStatus] = useState<string>('all');
   const [vodFilterCategory, setVodFilterCategory] = useState<string>('');
   const [vodSearch, setVodSearch] = useState<string>('');
 
-  const [welcomeGifts, setWelcomeGifts] = useState<WelcomeGift[]>([]);
-  const [memberGifts, setMemberGifts] = useState<Array<MemberGift & { gift?: WelcomeGift; user_display_name?: string }>>([]);
-  const [giftViewMode, setGiftViewMode] = useState<'catalog' | 'issued'>('catalog');
 
   const [notifications, setNotifications] = useState<NotificationCampaign[]>([]);
   const [locations, setLocations] = useState<CampaignLocation[]>([]);
   const [feedbackList, setFeedbackList] = useState<Feedback[]>([]);
   const [feedbackFilterStatus, setFeedbackFilterStatus] = useState<string>('all');
   const [members, setMembers] = useState<SanitizedMemberProfile[]>([]);
+  const [membersLoaded, setMembersLoaded] = useState(false);
   const [memberSearch, setMemberSearch] = useState<string>('');
   const [settings, setSettings] = useState<Record<string, any>>({});
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
@@ -53,23 +96,23 @@ export default function CMSDashboard() {
   // --- MODALS & WORKFLOWS ---
   const [previewVideo, setPreviewVideo] = useState<Video | null>(null);
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [editingVideoId, setEditingVideoId] = useState<string | null>(null);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [thumbnailFile, setThumbnailFile] = useState<File | null>(null);
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadDescription, setUploadDescription] = useState('');
-  const [uploadCategory, setUploadCategory] = useState('Islands & Beaches');
-  const [uploadTags, setUploadTags] = useState('Palawan, Beaches');
-  const [uploadStatus, setUploadStatus] = useState<'published' | 'draft'>('published');
+  const [uploadYouTubeUrl, setUploadYouTubeUrl] = useState('');
+  const [uploadCategories, setUploadCategories] = useState<string[]>([]);
+  const [uploadRegionId, setUploadRegionId] = useState('');
+  const [uploadProvinceId, setUploadProvinceId] = useState('');
+  const [uploadCityId, setUploadCityId] = useState('');
+  const [uploadFeatured, setUploadFeatured] = useState(false);
+  const [uploadTags, setUploadTags] = useState('');
+  const [uploadStatus, setUploadStatus] = useState<Video['status']>('published');
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
 
-  const [isAddGiftModalOpen, setIsAddGiftModalOpen] = useState(false);
-  const [giftTitle, setGiftTitle] = useState('');
-  const [giftDescription, setGiftDescription] = useState('');
-  const [giftValidityDays, setGiftValidityDays] = useState(30);
-  const [giftInstructions, setGiftInstructions] = useState('');
-  const [giftNewMemberOnly, setGiftNewMemberOnly] = useState(true);
 
   const [isNewCampaignModalOpen, setIsNewCampaignModalOpen] = useState(false);
   const [campaignTitle, setCampaignTitle] = useState('');
@@ -102,6 +145,11 @@ export default function CMSDashboard() {
       const res = await fetch('/api/auth/session');
       const data = await res.json();
       if (data.authenticated && data.user) {
+        if (data.user.role === 'merchant') {
+          await fetch('/api/auth/session', { method: 'POST' });
+          setLoginError('Merchant accounts use the merchant dashboard at merchant.islandlivingchannel.tv.');
+          return;
+        }
         setUser(data.user);
         loadAllData();
       }
@@ -126,6 +174,11 @@ export default function CMSDashboard() {
         setLoginError(data.error || 'Login failed');
         return;
       }
+      if (data.user.role === 'merchant') {
+        await fetch('/api/auth/session', { method: 'POST' });
+        setLoginError('Sign in at merchant.islandlivingchannel.tv with your merchant account.');
+        return;
+      }
       setUser(data.user);
       setToken(data.token);
       showToast(`Welcome back, ${data.user.display_name}!`);
@@ -144,13 +197,38 @@ export default function CMSDashboard() {
 
   const loadAllData = async () => {
     fetchVideos();
-    fetchGifts();
+    fetchHierarchyLocations();
+    fetchPartnerApplications();
     fetchNotifications();
     fetchLocations();
     fetchFeedback();
     fetchMembers();
     fetchSettings();
     fetchAudit();
+  };
+
+  const fetchHierarchyLocations = async () => {
+    try {
+      const res = await fetch('/api/locations?all=true');
+      const data = await res.json();
+      if (data.success) {
+        setRegions(data.regions || []);
+        setProvinces(data.provinces || []);
+        setCities(data.cities || []);
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  const fetchPartnerApplications = async () => {
+    try {
+      const res = await fetch('/api/partner-applications');
+      const data = await res.json();
+      if (data.success) setPartnerApplications(data.applications || []);
+    } catch (e) {
+      console.error(e);
+    }
   };
 
   const fetchVideos = async () => {
@@ -163,20 +241,6 @@ export default function CMSDashboard() {
       }
     } catch (e) {
       console.error('Error fetching videos:', e);
-    }
-  };
-
-  const fetchGifts = async () => {
-    try {
-      const res = await fetch('/api/gifts');
-      const data = await res.json();
-      if (data.success) setWelcomeGifts(data.gifts);
-
-      const mRes = await fetch('/api/member-gifts?all=true');
-      const mData = await mRes.json();
-      if (mData.success) setMemberGifts(mData.member_gifts);
-    } catch (e) {
-      console.error(e);
     }
   };
 
@@ -214,7 +278,7 @@ export default function CMSDashboard() {
     try {
       const res = await fetch('/api/members');
       const data = await res.json();
-      if (data.success) setMembers(data.members);
+      if (data.success) { setMembers(data.members); setMembersLoaded(true); }
     } catch (e) {
       console.error(e);
     }
@@ -280,11 +344,13 @@ export default function CMSDashboard() {
       return;
     }
     setUploadError('');
+    if (!editingVideoId && !uploadFile && !uploadYouTubeUrl.trim()) return setUploadError('Add a YouTube link or a video file.');
+    if (!uploadCategories.length) return setUploadError('Choose at least one category.');
     setIsUploading(true);
     setUploadProgress(15);
 
     try {
-      let mediaPath = 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
+      let mediaPath = '';
       let thumbnailPath = 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?q=80&w=1200&auto=format&fit=crop';
 
       // If user provided a video file, upload directly to /api/upload
@@ -318,32 +384,45 @@ export default function CMSDashboard() {
 
       setUploadProgress(90);
 
-      // Create video record
       const tagArray = uploadTags
         .split(',')
         .map((t) => t.trim())
         .filter(Boolean);
 
-      const res = await fetch('/api/videos', {
-        method: 'POST',
+      const endpoint = editingVideoId ? `/api/videos/${editingVideoId}` : '/api/videos';
+      const method = editingVideoId ? 'PUT' : 'POST';
+
+      const payload: Record<string, any> = {
+        title: uploadTitle,
+        description: uploadDescription || 'Island Living Channel travel feature.',
+        status: uploadStatus,
+        is_featured: uploadFeatured,
+        categories: uploadCategories,
+        tags: tagArray,
+        youtube_url: uploadYouTubeUrl.trim() || null,
+        region_id: uploadRegionId || null,
+        province_id: uploadProvinceId || null,
+        city_id: uploadCityId || null,
+      };
+
+      if (!editingVideoId || uploadFile) {
+        payload.media_path = uploadYouTubeUrl.trim() ? '' : mediaPath;
+      }
+      if (!editingVideoId || thumbnailFile) {
+        payload.thumbnail_path = uploadYouTubeUrl.trim() && !thumbnailFile ? '' : thumbnailPath;
+      }
+
+      const res = await fetch(endpoint, {
+        method,
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: uploadTitle,
-          description: uploadDescription || 'Island Living Channel travel feature.',
-          media_path: mediaPath,
-          thumbnail_path: thumbnailPath,
-          status: uploadStatus,
-          is_featured: false,
-          categories: [uploadCategory],
-          tags: tagArray,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to save video metadata');
 
       setUploadProgress(100);
-      showToast(`Success! Video "${uploadTitle}" is ${uploadStatus} and ready on Mobile.`);
+      showToast(`Success! Video "${uploadTitle}" saved (${uploadStatus}).`);
       setIsUploadModalOpen(false);
       resetUploadForm();
       fetchVideos();
@@ -356,42 +435,37 @@ export default function CMSDashboard() {
   };
 
   const resetUploadForm = () => {
+    setEditingVideoId(null);
     setUploadFile(null);
     setThumbnailFile(null);
+    setUploadTags('');
+    setUploadStatus('published');
     setUploadTitle('');
+    setUploadCategories([]);
     setUploadDescription('');
+    setUploadYouTubeUrl('');
+    setUploadFeatured(false);
+    setUploadRegionId('');
+    setUploadProvinceId('');
+    setUploadCityId('');
     setUploadProgress(0);
     setUploadError('');
   };
 
-  // --- WELCOME GIFTS WORKFLOW ---
-  const handleCreateGift = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!giftTitle || !giftDescription) return;
-    try {
-      const res = await fetch('/api/gifts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          title: giftTitle,
-          description: giftDescription,
-          validity_days: Number(giftValidityDays),
-          redemption_instructions: giftInstructions || 'Present QR card to partner desk.',
-          new_member_only: giftNewMemberOnly,
-          is_active: true,
-        }),
-      });
-      if (res.ok) {
-        showToast('Welcome gift campaign created!');
-        setIsAddGiftModalOpen(false);
-        setGiftTitle('');
-        setGiftDescription('');
-        fetchGifts();
-        fetchAudit();
-      }
-    } catch (e) {
-      console.error(e);
-    }
+  const openEditVideoModal = (v: Video) => {
+    setEditingVideoId(v.id);
+    setUploadTitle(v.title);
+    setUploadDescription(v.description);
+    setUploadYouTubeUrl(v.youtube_url || (v.youtube_video_id ? `https://www.youtube.com/watch?v=${v.youtube_video_id}` : ''));
+    setUploadCategories(v.categories || []);
+    setUploadStatus(v.status);
+    setUploadFeatured(!!v.is_featured);
+    setUploadRegionId(v.region_id || '');
+    setUploadProvinceId(v.province_id || '');
+    setUploadCityId(v.city_id || '');
+    setUploadTags((v.tags || []).join(', '));
+    setUploadError('');
+    setIsUploadModalOpen(true);
   };
 
   // --- NOTIFICATIONS BROADCAST WORKFLOW ---
@@ -517,8 +591,8 @@ export default function CMSDashboard() {
     if (vodFilterCategory && !v.categories.includes(vodFilterCategory)) return false;
     if (
       vodSearch &&
-      !v.title.toLowerCase().includes(vodSearch.toLowerCase()) &&
-      !v.description.toLowerCase().includes(vodSearch.toLowerCase())
+      ![v.title, v.description, v.region_name, v.province_name, v.city_name, v.youtube_url, ...(v.tags || [])]
+        .some(value => value?.toLowerCase().includes(vodSearch.trim().toLowerCase()))
     )
       return false;
     return true;
@@ -571,7 +645,7 @@ export default function CMSDashboard() {
                 Editorial & Broadcast Console
               </h1>
               <p style={{ fontSize: '0.8125rem', color: 'var(--muted-text)' }}>
-                Sign in to manage VOD releases, arrival gifts, and partner operations.
+                Sign in to manage VOD releases, arrival gifts, and merchant operations.
               </p>
             </div>
 
@@ -621,20 +695,6 @@ export default function CMSDashboard() {
                 Sign In to Console
               </button>
             </form>
-
-            <div
-              style={{
-                marginTop: '1.25rem',
-                paddingTop: '1rem',
-                borderTop: '1px solid var(--border)',
-                textAlign: 'center',
-                fontSize: '0.75rem',
-                color: 'var(--muted-text)',
-              }}
-            >
-              <p>Demo Staff Credentials:</p>
-              <code>admin@islandlivingchannel.tv / admin123</code>
-            </div>
           </div>
         </div>
       </div>
@@ -643,9 +703,17 @@ export default function CMSDashboard() {
 
   // --- MAIN AUTHENTICATED CMS DASHBOARD ---
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--surface-alt)' }}>
+    <div className="admin-shell" style={{ display: 'flex', minHeight: '100vh', backgroundColor: 'var(--surface-alt)' }}>
+      <header className="admin-bar">
+        <button type="button" className="btn btn-secondary" aria-label="Toggle admin menu" aria-expanded={menuOpen} aria-controls="admin-nav" onClick={() => setMenuOpen(v => !v)}>
+          {menuOpen ? '✕ Close' : '☰ Menu'}
+        </button>
+        <Image src="/brand/ilc-green.png" alt="Island Living Channel" width={96} height={38} style={{objectFit:'contain'}} />
+        <span>Admin</span>
+      </header>
+      {menuOpen && <button className="admin-scrim" aria-label="Close navigation" onClick={() => setMenuOpen(false)} />}
       {/* SIDEBAR NAVIGATION */}
-      <aside
+      <aside id="admin-nav" className={menuOpen ? "open" : ""}
         style={{
           width: '260px',
           backgroundColor: '#ffffff',
@@ -703,7 +771,7 @@ export default function CMSDashboard() {
             overflowY: 'auto',
           }}
         >
-          {[
+          {([
             {
               section: 'Main',
               items: [
@@ -722,11 +790,31 @@ export default function CMSDashboard() {
                   label: 'VOD Library',
                   svg: 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z',
                 },
+                {
+                  id: 'categories',
+                  label: 'Content Categories',
+                  svg: 'M12 2l-5.5 9h11L12 2zm0 3.84L13.93 9h-3.87L12 5.84zM17.5 13c-2.49 0-4.5 2.01-4.5 4.5s2.01 4.5 4.5 4.5 4.5-2.01 4.5-4.5-2.01-4.5-4.5-4.5zm0 7c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zM3 21.5h8v-8H3v8zm2-6h4v4H5v-4z',
+                },
+                {
+                  id: 'hierarchy',
+                  label: 'Locations',
+                  svg: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
+                },
               ],
             },
             {
               section: 'Management',
               items: [
+                {
+                  id: 'applications',
+                  label: 'Merchant Applications',
+                  svg: 'M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z',
+                },
+                {
+                  id: 'merchants',
+                  label: 'Merchant Insights',
+                  svg: 'M3 5h6v6H3V5zm2 2v2h2V7H5zm8-2h6v6h-6V5zm2 2v2h2V7h-2zM3 13h6v6H3v-6zm2 2v2h2v-2H5zm11-2h2v2h-2v-2zm-3 0h2v4h-2v-4zm3 4h2v2h-2v-2zm2-2h2v4h-2v-4z',
+                },
                 {
                   id: 'gifts',
                   label: 'Welcome Gifts',
@@ -744,12 +832,12 @@ export default function CMSDashboard() {
                 },
                 {
                   id: 'feedback',
-                  label: 'Partner Feedback',
+                  label: 'Merchant Feedback',
                   svg: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
                 },
                 {
                   id: 'members',
-                  label: 'Member Directory',
+                  label: 'App Users',
                   svg: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
                 },
               ],
@@ -757,14 +845,23 @@ export default function CMSDashboard() {
             {
               section: 'Settings',
               items: [
-                {
-                  id: 'settings',
-                  label: 'Integration & Audit',
-                  svg: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
-                },
+                ...(isAdministrator
+                  ? [
+                    {
+                      id: 'staff',
+                      label: 'Staff & Permissions',
+                      svg: 'M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 10.99h7c-.53 4.12-3.28 7.79-7 8.94V12H5V6.3l7-3.11v8.8z',
+                    },
+                    {
+                      id: 'settings',
+                      label: 'Integration & Audit',
+                      svg: 'M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z',
+                    },
+                  ]
+                  : []),
               ],
             },
-          ].map((group, groupIdx) => (
+          ]).map((group, groupIdx) => (
             <div key={groupIdx}>
               {group.section && (
                 <p
@@ -787,7 +884,8 @@ export default function CMSDashboard() {
                   return (
                     <button
                       key={item.id}
-                      onClick={() => setActiveTab(item.id as any)}
+                      onClick={() => { setActiveTab(item.id as typeof activeTab); setMenuOpen(false); window.scrollTo(0, 0); }}
+                      aria-current={isActive ? 'page' : undefined}
                       style={{
                         display: 'flex',
                         alignItems: 'center',
@@ -954,37 +1052,39 @@ export default function CMSDashboard() {
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '28px' }}>
               <div>
-                <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Overview Dashboard</h1>
+                <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Overview</h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Live operational snapshot connected to mobile application.
+                  Channel content, merchants and app users.
                 </p>
               </div>
               <button
                 className="btn btn-coral"
                 onClick={() => {
                   setActiveTab('vod');
+                  resetUploadForm();
                   setIsUploadModalOpen(true);
                 }}
               >
-                + Upload Video to Mobile
+                + Add video
               </button>
             </div>
 
             {/* KPI STATS CARDS */}
-            <div
+            <div className="overview-stats"
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+                gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
                 gap: '16px',
                 marginBottom: '32px',
               }}
             >
               {[
                 { label: 'Published Videos', val: videos.filter((v) => v.status === 'published').length, color: 'var(--island-teal)' },
+                { label: 'Merchant applications', val: partnerApplications.length, color: 'var(--deep-ocean)' },
+                { label: 'Pending Applications', val: partnerApplications.filter((a) => a.status === 'Pending' || a.status === 'Under Review').length, color: '#d97706' },
                 { label: 'Drafts in Review', val: videos.filter((v) => v.status === 'draft').length, color: 'var(--coral-accent)' },
-                { label: 'Active Welcome Gifts', val: welcomeGifts.filter((g) => g.is_active).length, color: 'var(--deep-ocean)' },
-                { label: 'Transit Geofences', val: locations.filter((l) => l.is_active).length, color: '#059669' },
-                { label: 'Pending Feedback', val: feedbackList.filter((f) => f.status === 'new').length, color: '#d97706' },
+                { label: 'Approved listings', val: partnerApplications.filter(a => a.status === 'Approved').length, color: '#037564' },
+                { label: 'App users', val: membersLoaded ? members.length : '—', color: '#165EA8' },
               ].map((kpi, i) => (
                 <div key={i} className="card" style={{ padding: '20px' }}>
                   <p style={{ fontSize: '12px', fontWeight: 600, color: 'var(--muted-text)', textTransform: 'uppercase' }}>
@@ -1084,18 +1184,41 @@ export default function CMSDashboard() {
         {/* TAB 1B: ANALYTICS & INSIGHTS */}
         {activeTab === 'analytics' && <AnalyticsInsightsModule />}
 
+        {/* TAB 1B2: MERCHANT PARTNER PORTAL & ADMIN QR MONITORING */}
+        {activeTab === 'merchants' && user && (
+          <MerchantPortalModule onApplications={() => setActiveTab('applications')} onUsers={() => setActiveTab('members')} />
+        )}
+
+        {/* TAB 1C: CATEGORIES */}
+        {activeTab === 'categories' && (
+          <CategoriesLocationsModule mode="categories" isAdmin={isAdministrator} onChanged={fetchVideos} />
+        )}
+
+        {/* TAB 1D: HIERARCHICAL LOCATIONS */}
+        {activeTab === 'hierarchy' && (
+          <CategoriesLocationsModule mode="locations" isAdmin={isAdministrator} onChanged={() => { fetchHierarchyLocations(); fetchVideos(); }} />
+        )}
+
+        {/* TAB 1E: PARTNER APPLICATIONS */}
+        {activeTab === 'applications' && (
+          <PartnerApplicationsModule onChanged={fetchPartnerApplications} />
+        )}
+
+        {/* TAB 1F: STAFF USERS (ADMIN ONLY) */}
+        {activeTab === 'staff' && isAdministrator && <StaffUsersModule />}
+
         {/* TAB 2: VOD MANAGEMENT */}
         {activeTab === 'vod' && (
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
               <div>
-                <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Video On Demand (VOD)</h1>
+                <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Video library</h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Upload, curate, and publish lifestyle videos to the mobile application.
+                  {filteredVideos.length} of {videos.length} videos · Search “Short” for Shorts and “Stream” for broadcasts.
                 </p>
               </div>
-              <button className="btn btn-primary" onClick={() => setIsUploadModalOpen(true)}>
-                + Upload New Video
+              <button className="btn btn-primary" onClick={() => {resetUploadForm(); setIsUploadModalOpen(true);}}>
+                + Add video
               </button>
             </div>
 
@@ -1114,7 +1237,7 @@ export default function CMSDashboard() {
               <div style={{ flex: 1, minWidth: '220px' }}>
                 <input
                   type="text"
-                  placeholder="Search by title, tag, or description..."
+                  placeholder="Search title, location, tag or link"
                   className="input-field"
                   value={vodSearch}
                   onChange={(e) => setVodSearch(e.target.value)}
@@ -1154,7 +1277,7 @@ export default function CMSDashboard() {
 
             {/* VIDEOS DATA TABLE */}
             <div className="data-table-container">
-              <table className="data-table">
+              <table className="data-table video-table">
                 <thead>
                   <tr>
                     <th style={{ width: '80px' }}>Preview</th>
@@ -1228,7 +1351,7 @@ export default function CMSDashboard() {
                           </p>
                         </td>
                         <td>
-                          <span style={{ fontSize: '13px', color: 'var(--ink)' }}>{video.categories.join(', ')}</span>
+                          <span style={{ fontSize: '13px', color: 'var(--ink)' }}>{[video.categories.join(', '), video.city_name].filter(Boolean).join(' · ')}</span>
                         </td>
                         <td>{video.duration_seconds ? `${Math.floor(video.duration_seconds / 60)} min` : 'VOD'}</td>
                         <td>
@@ -1236,11 +1359,18 @@ export default function CMSDashboard() {
                         </td>
                         <td>
                           <span style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-                            {video.published_at ? new Date(video.published_at).toLocaleDateString() : 'Unpublished'}
+                            {video.published_at ? formatILCDate(video.published_at) : 'Unpublished'}
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: '8px' }}>
+                            <button
+                              className="btn btn-secondary btn-sm"
+                              onClick={() => openEditVideoModal(video)}
+                              title="Edit video metadata"
+                            >
+                              Edit
+                            </button>
                             <button
                               className="btn btn-secondary btn-sm"
                               onClick={() => handleTogglePublish(video)}
@@ -1272,119 +1402,7 @@ export default function CMSDashboard() {
           </div>
         )}
 
-        {/* TAB 3: WELCOME GIFTS */}
-        {activeTab === 'gifts' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-              <div>
-                <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Welcome Gifts & Perks</h1>
-                <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Manage digital membership privileges and track issued vouchers.
-                </p>
-              </div>
-              <div style={{ display: 'flex', gap: '10px' }}>
-                <button
-                  className={`btn ${giftViewMode === 'catalog' ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setGiftViewMode('catalog')}
-                >
-                  Gift Campaigns
-                </button>
-                <button
-                  className={`btn ${giftViewMode === 'issued' ? 'btn-primary' : 'btn-secondary'}`}
-                  onClick={() => setGiftViewMode('issued')}
-                >
-                  Issued Member Vouchers ({memberGifts.length})
-                </button>
-                <button className="btn btn-coral" onClick={() => setIsAddGiftModalOpen(true)}>
-                  + New Welcome Gift
-                </button>
-              </div>
-            </div>
-
-            {giftViewMode === 'catalog' ? (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                  gap: '20px',
-                }}
-              >
-                {welcomeGifts.map((gift) => (
-                  <div key={gift.id} className="card" style={{ overflow: 'hidden' }}>
-                    <div style={{ height: '140px', position: 'relative', backgroundColor: '#e2e8f0' }}>
-                      <Image src={gift.image_path} alt={gift.title} fill style={{ objectFit: 'cover' }} unoptimized />
-                      <div style={{ position: 'absolute', top: '12px', right: '12px' }}>
-                        <span className={`badge ${gift.is_active ? 'badge-active' : 'badge-archived'}`}>
-                          {gift.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </div>
-                    </div>
-                    <div style={{ padding: '20px' }}>
-                      <h3 style={{ fontSize: '16px', color: 'var(--deep-ocean)', marginBottom: '6px' }}>{gift.title}</h3>
-                      <p style={{ fontSize: '13px', color: 'var(--muted-text)', marginBottom: '14px', minHeight: '40px' }}>
-                        {gift.description}
-                      </p>
-                      <div
-                        style={{
-                          fontSize: '12px',
-                          padding: '10px',
-                          backgroundColor: 'var(--surface-alt)',
-                          borderRadius: 'var(--radius-sm)',
-                          marginBottom: '14px',
-                        }}
-                      >
-                        <p>
-                          <strong>Validity:</strong> {gift.validity_days} days from issue
-                        </p>
-                        <p>
-                          <strong>Eligibility:</strong> {gift.new_member_only ? 'New Members' : 'All Members'}
-                        </p>
-                      </div>
-                      <p style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-                        <strong>Instructions:</strong> {gift.redemption_instructions}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="data-table-container">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Voucher Code</th>
-                      <th>Recipient</th>
-                      <th>Gift Title</th>
-                      <th>Issued At</th>
-                      <th>Expires At</th>
-                      <th>Status</th>
-                      <th>Redeemed At</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {memberGifts.map((mg) => (
-                      <tr key={mg.id}>
-                        <td>
-                          <code style={{ fontWeight: 700, color: 'var(--island-teal)' }}>{mg.redemption_code}</code>
-                        </td>
-                        <td>{mg.user_display_name || 'Member'}</td>
-                        <td>{mg.gift?.title || 'Welcome Gift'}</td>
-                        <td>{new Date(mg.issued_at).toLocaleDateString()}</td>
-                        <td>{new Date(mg.expires_at).toLocaleDateString()}</td>
-                        <td>
-                          <span className={`badge badge-${mg.status}`}>{mg.status}</span>
-                        </td>
-                        <td>
-                          {mg.redeemed_at ? new Date(mg.redeemed_at).toLocaleString() : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
-        )}
+        {activeTab === 'gifts' && <WelcomeGiftsModule onChanged={fetchAudit} />}
 
         {/* TAB 4: NOTIFICATIONS & BROADCASTS */}
         {activeTab === 'notifications' && (
@@ -1435,7 +1453,7 @@ export default function CMSDashboard() {
                           {n.provider_message_id || 'Not broadcasted'}
                         </span>
                       </td>
-                      <td>{new Date(n.created_at).toLocaleDateString()}</td>
+                      <td>{formatILCDate(n.created_at)}</td>
                       <td style={{ textAlign: 'right' }}>
                         {n.status === 'draft' ? (
                           <button
@@ -1465,7 +1483,7 @@ export default function CMSDashboard() {
                   Transit Hubs & Campaign Geofences
                 </h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Configure island coordinate perimeters for proximity-triggered messages and partner welcome hubs.
+                  Configure island coordinate perimeters for proximity-triggered messages and merchant welcome hubs.
                 </p>
               </div>
               <button className="btn btn-primary" onClick={() => setIsAddLocationModalOpen(true)}>
@@ -1524,10 +1542,10 @@ export default function CMSDashboard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
               <div>
                 <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>
-                  Member Merchant Feedback
+                  Merchant feedback
                 </h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Review member ratings and verified comments for island partners.
+                  Review member ratings and verified comments for local merchants.
                 </p>
               </div>
               <div>
@@ -1549,7 +1567,7 @@ export default function CMSDashboard() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Merchant / Island Partner</th>
+                    <th>Merchant</th>
                     <th>Rating</th>
                     <th>Customer Comment</th>
                     <th>Member Name</th>
@@ -1581,7 +1599,7 @@ export default function CMSDashboard() {
                         <td>
                           <span className={`badge badge-${item.status}`}>{item.status}</span>
                         </td>
-                        <td>{new Date(item.created_at).toLocaleDateString()}</td>
+                        <td>{formatILCDate(item.created_at)}</td>
                         <td style={{ textAlign: 'right' }}>
                           <button
                             className="btn btn-secondary btn-sm"
@@ -1607,11 +1625,10 @@ export default function CMSDashboard() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
               <div>
                 <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>
-                  Member Community Directory
+                  App users
                 </h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Privacy-preserving directory. Displays opaque public membership codes; personal email and credentials
-                  are strictly omitted.
+                  Search registered viewers by name or membership code.
                 </p>
               </div>
               <div style={{ minWidth: '280px' }}>
@@ -1626,7 +1643,7 @@ export default function CMSDashboard() {
             </div>
 
             <div className="data-table-container">
-              <table className="data-table">
+              <table className="data-table user-table">
                 <thead>
                   <tr>
                     <th>Display Name</th>
@@ -1672,9 +1689,9 @@ export default function CMSDashboard() {
                           </code>
                         </td>
                         <td>
-                          <span className="badge badge-active">{m.status}</span>
+                          <span className={m.status === 'active' ? 'badge badge-active' : 'badge badge-draft'}>{m.status}</span>
                         </td>
-                        <td>{new Date(m.created_at).toLocaleDateString()}</td>
+                        <td>Joined {formatILCDate(m.created_at)}</td>
                       </tr>
                     ))}
                 </tbody>
@@ -1691,7 +1708,7 @@ export default function CMSDashboard() {
                 Platform Settings & Audit Trail
               </h1>
               <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                Configure partner integrations (YouTube, Otamigo) and review administrative actions.
+                Configure integrations (YouTube, Otamigo) and review administrative actions.
               </p>
             </div>
 
@@ -1763,7 +1780,7 @@ export default function CMSDashboard() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div className="form-group">
-                      <label className="form-label">Host City / LGU Partner</label>
+                      <label className="form-label">Host City / LGU</label>
                       <input
                         type="text"
                         className="input-field"
@@ -1898,7 +1915,7 @@ export default function CMSDashboard() {
                       onChange={(e) => setSettings({ ...settings, otamigo_affiliate_id: e.target.value })}
                     />
                     <small style={{ color: 'var(--muted-text)', fontSize: '12px' }}>
-                      Appended as ?aff= identifier for transparent partner attribution.
+                      Appended as ?aff= identifier for referral tracking.
                     </small>
                   </div>
 
@@ -1927,7 +1944,7 @@ export default function CMSDashboard() {
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                         <strong style={{ color: 'var(--island-teal)' }}>{evt.action}</strong>
                         <span style={{ color: 'var(--muted-text)' }}>
-                          {new Date(evt.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          {formatILCDate(evt.created_at, true)}
                         </span>
                       </div>
                       <p style={{ color: 'var(--muted-text)' }}>
@@ -1941,13 +1958,15 @@ export default function CMSDashboard() {
           </div>
         )}
 
-        {/* --- MODAL 1: VIDEO UPLOAD WORKFLOW --- */}
+        {/* --- MODAL 1: VIDEO UPLOAD / EDIT WORKFLOW --- */}
         {isUploadModalOpen && (
           <div className="modal-overlay" onClick={() => !isUploading && setIsUploadModalOpen(false)}>
             <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-              <h2 style={{ fontSize: '20px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Upload Video Feature</h2>
+              <h2 style={{ fontSize: '20px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>
+                {editingVideoId ? 'Edit Video Metadata' : 'Upload or Link YouTube Video'}
+              </h2>
               <p style={{ fontSize: '13px', color: 'var(--muted-text)', marginBottom: '20px' }}>
-                Directly upload MP4 videos and publish to the Island Living mobile app.
+                Publish YouTube features or MP4 videos to the Island Living Explore feed.
               </p>
 
               {uploadError && (
@@ -1967,16 +1986,24 @@ export default function CMSDashboard() {
 
               <form onSubmit={handleVideoUploadSubmit}>
                 <div className="form-group">
-                  <label className="form-label">Video MP4 File (Dropzone)</label>
+                  <label className="form-label">YouTube URL or Video ID (Recommended for Dec MVP)</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. https://www.youtube.com/watch?v=P-iu1vverWQ or P-iu1vverWQ"
+                    className="input-field"
+                    value={uploadYouTubeUrl}
+                    onChange={(e) => setUploadYouTubeUrl(e.target.value)}
+                  />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label">Or Upload MP4 File (Optional)</label>
                   <input
                     type="file"
                     accept="video/mp4,video/webm,video/quicktime"
                     className="input-field"
                     onChange={(e) => setUploadFile(e.target.files ? e.target.files[0] : null)}
                   />
-                  <small style={{ color: 'var(--muted-text)', fontSize: '11px' }}>
-                    Supported formats: MP4, WebM (up to 150MB). If omitted, demo media is attached.
-                  </small>
                 </div>
 
                 <div className="form-group">
@@ -1984,7 +2011,7 @@ export default function CMSDashboard() {
                   <input
                     type="text"
                     required
-                    placeholder="e.g. Coron Island: Kayangan Lake & Coral Gardens"
+                    placeholder="e.g. Bacolod MassKara Street Dance & Culinary Trail"
                     className="input-field"
                     value={uploadTitle}
                     onChange={(e) => setUploadTitle(e.target.value)}
@@ -2004,18 +2031,13 @@ export default function CMSDashboard() {
 
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                   <div className="form-group">
-                    <label className="form-label">Category</label>
-                    <select
-                      className="input-field"
-                      value={uploadCategory}
-                      onChange={(e) => setUploadCategory(e.target.value)}
-                    >
-                      {categories.map((c) => (
-                        <option key={c.id} value={c.name}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </select>
+                    <label className="form-label">Categories</label>
+                    <div className="topic-picker">{categories.map(c => (
+                      <label key={c.id}><input type="checkbox" checked={uploadCategories.includes(c.name)}
+                        onChange={e => setUploadCategories(e.target.checked ? [...uploadCategories, c.name] : uploadCategories.filter(n => n !== c.name))} />
+                        {c.name}{!c.is_visible ? ' (hidden)' : ''}
+                      </label>
+                    ))}</div>
                   </div>
 
                   <div className="form-group">
@@ -2025,17 +2047,94 @@ export default function CMSDashboard() {
                       value={uploadStatus}
                       onChange={(e) => setUploadStatus(e.target.value as any)}
                     >
-                      <option value="published">Publish Immediately to Mobile</option>
-                      <option value="draft">Save as Draft</option>
+                      <option value="published">Published</option>
+                      <option value="draft">Draft</option>
+                      {editingVideoId && <option value="unpublished">Unpublished</option>}
+                      <option value="archived">Archived</option>
                     </select>
                   </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                  <div className="form-group">
+                    <label className="form-label">Region</label>
+                    <select
+                      className="input-field"
+                      value={uploadRegionId}
+                      onChange={(e) => {
+                        setUploadRegionId(e.target.value);
+                        setUploadProvinceId('');
+                        setUploadCityId('');
+                      }}
+                    >
+                      <option value="">Any Region</option>
+                      {regions.map((r) => (
+                        <option key={r.id} value={r.id}>{r.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Province</label>
+                    <select
+                      className="input-field"
+                      value={uploadProvinceId}
+                      onChange={(e) => {
+                        const province = provinces.find(p => p.id === e.target.value);
+                        if (province) setUploadRegionId(province.region_id);
+                        setUploadProvinceId(e.target.value);
+                        setUploadCityId('');
+                      }}
+                    >
+                      <option value="">Any Province</option>
+                      {provinces
+                        .filter((p) => !uploadRegionId || p.region_id === uploadRegionId)
+                        .map((p) => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">City</label>
+                    <select
+                      className="input-field"
+                      value={uploadCityId}
+                      onChange={(e) => {
+                        const city = cities.find(c => c.id === e.target.value);
+                        if (city) {
+                          setUploadRegionId(city.region_id);
+                          setUploadProvinceId(city.province_id);
+                        }
+                        setUploadCityId(e.target.value);
+                      }}
+                    >
+                      <option value="">Any City</option>
+                      {cities
+                        .filter(c => (!uploadRegionId || c.region_id === uploadRegionId) && (!uploadProvinceId || c.province_id === uploadProvinceId))
+                        .map((c) => (
+                          <option key={c.id} value={c.id}>{c.name}</option>
+                        ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="form-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <input
+                    id="featured-video-toggle"
+                    type="checkbox"
+                    checked={uploadFeatured}
+                    onChange={(e) => setUploadFeatured(e.target.checked)}
+                    style={{ width: '16px', height: '16px' }}
+                  />
+                  <label htmlFor="featured-video-toggle" className="form-label" style={{ margin: 0, cursor: 'pointer' }}>
+                    Feature this video at the top of Explore
+                  </label>
                 </div>
 
                 <div className="form-group">
                   <label className="form-label">Tags (comma-separated)</label>
                   <input
                     type="text"
-                    placeholder="Palawan, Diving, Marine Reserve"
+                    placeholder="Bacolod, Negros Occidental, Food"
                     className="input-field"
                     value={uploadTags}
                     onChange={(e) => setUploadTags(e.target.value)}
@@ -2045,7 +2144,7 @@ export default function CMSDashboard() {
                 {isUploading && (
                   <div style={{ margin: '16px 0' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '4px' }}>
-                      <span>Uploading & Processing Media...</span>
+                      <span>Saving & Processing...</span>
                       <span>{uploadProgress}%</span>
                     </div>
                     <div style={{ height: '8px', backgroundColor: '#e2e8f0', borderRadius: '4px', overflow: 'hidden' }}>
@@ -2065,13 +2164,16 @@ export default function CMSDashboard() {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    onClick={() => setIsUploadModalOpen(false)}
+                    onClick={() => {
+                      setIsUploadModalOpen(false);
+                      resetUploadForm();
+                    }}
                     disabled={isUploading}
                   >
                     Cancel
                   </button>
                   <button type="submit" className="btn btn-primary" disabled={isUploading}>
-                    {isUploading ? 'Uploading...' : 'Save & Upload'}
+                    {isUploading ? 'Saving...' : editingVideoId ? 'Save Changes' : 'Save Video'}
                   </button>
                 </div>
               </form>
@@ -2113,77 +2215,6 @@ export default function CMSDashboard() {
                   </span>
                 ))}
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* --- MODAL 3: WELCOME GIFT CREATION --- */}
-        {isAddGiftModalOpen && (
-          <div className="modal-overlay" onClick={() => setIsAddGiftModalOpen(false)}>
-            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
-              <h2 style={{ fontSize: '20px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>Add Welcome Gift Campaign</h2>
-              <p style={{ fontSize: '13px', color: 'var(--muted-text)', marginBottom: '20px' }}>
-                Privileges issued to eligible members upon registration.
-              </p>
-
-              <form onSubmit={handleCreateGift}>
-                <div className="form-group">
-                  <label className="form-label">Gift Title *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Free Sunset Cocktail at Partner Lounge"
-                    className="input-field"
-                    value={giftTitle}
-                    onChange={(e) => setGiftTitle(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Description *</label>
-                  <textarea
-                    rows={2}
-                    required
-                    placeholder="Explain the perk to the member..."
-                    className="input-field"
-                    value={giftDescription}
-                    onChange={(e) => setGiftDescription(e.target.value)}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Validity (Days from Issue)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={365}
-                    className="input-field"
-                    value={giftValidityDays}
-                    onChange={(e) => setGiftValidityDays(Number(e.target.value))}
-                  />
-                </div>
-
-                <div className="form-group">
-                  <label className="form-label">Redemption Instructions *</label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Show QR pass to partner receptionist..."
-                    className="input-field"
-                    value={giftInstructions}
-                    onChange={(e) => setGiftInstructions(e.target.value)}
-                  />
-                </div>
-
-                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '24px' }}>
-                  <button type="button" className="btn btn-secondary" onClick={() => setIsAddGiftModalOpen(false)}>
-                    Cancel
-                  </button>
-                  <button type="submit" className="btn btn-primary">
-                    Create Campaign
-                  </button>
-                </div>
-              </form>
             </div>
           </div>
         )}
@@ -2381,7 +2412,7 @@ export default function CMSDashboard() {
                 <label className="form-label">Admin Notes</label>
                 <textarea
                   rows={3}
-                  placeholder="Record verification with merchant partner..."
+                  placeholder="Record verification with merchant..."
                   className="input-field"
                   value={adminNotes}
                   onChange={(e) => setAdminNotes(e.target.value)}

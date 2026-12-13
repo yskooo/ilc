@@ -1,0 +1,69 @@
+import React, { useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { MerchantOffer } from '@ilc/shared';
+import { ISLAND, TYPO } from '../constants/uiTokens';
+import { api } from '../services/api';
+
+export function useFeed<T>(url: string | null, refresh = 0) {
+  const [data, setData] = useState<T>();
+  const [error, setError] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') setRetry(n => n + 1);
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    let current = true;
+    setError(false);
+    if (!url) { setData(undefined); return; }
+    api.fetch<T>(url).then(value => {
+      if (current) setData(value);
+    }).catch(() => {
+      if (current) setError(true);
+    });
+    return () => { current = false; };
+  }, [url, retry, refresh]);
+  const status = error ? (
+    <Pressable accessibilityRole="button" onPress={() => setRetry(n => n + 1)} style={styles.retry}>
+      <Text style={styles.link}>Unable to refresh. Try again</Text>
+    </Pressable>
+  ) : !data ? <ActivityIndicator color={ISLAND.green} /> : null;
+  return { data, status };
+}
+
+export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showCard: (offer: MerchantOffer) => void }) {
+  return (
+    <>
+      {offers.map(offer => (
+        <Pressable key={offer.id} accessibilityRole="button" onPress={() => showCard(offer)}
+          accessibilityHint="Show your digital card at the merchant" style={({ pressed }) => [styles.offer, pressed && { opacity: 0.72 }]}>
+          <View style={styles.line}>
+            <Text style={styles.badge}>{offer.discount_label}</Text>
+            <Text style={styles.link}>+{offer.points_awarded} pts</Text>
+          </View>
+          <Text style={styles.title}>{offer.title}</Text>
+          {!!offer.description && <Text style={styles.caption}>{offer.description}</Text>}
+          <Text style={styles.caption}>{offer.merchant_name} · {offer.city}</Text>
+          <View style={styles.line}>
+            <Text style={styles.link}>Show digital card</Text>
+            <Ionicons name="qr-code-outline" color={ISLAND.blue} size={20} />
+          </View>
+        </Pressable>
+      ))}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  retry: { minHeight: 44, justifyContent: 'center' },
+  link: { ...TYPO.bodyBold, color: ISLAND.blue },
+  offer: { backgroundColor: 'white', borderRadius: 20, borderWidth: 1, borderColor: '#DEEAE9', padding: 16, gap: 7 },
+  line: { flexDirection: 'row', gap: 8, justifyContent: 'space-between', alignItems: 'center' },
+  badge: { ...TYPO.caption, flexShrink: 1, fontWeight: '700', backgroundColor: ISLAND.mint, color: ISLAND.green,
+    paddingHorizontal: 10, paddingVertical: 5, overflow: 'hidden', borderRadius: 10 },
+  title: { ...TYPO.h3, fontWeight: '700', color: ISLAND.ink },
+  caption: { ...TYPO.footnote, color: ISLAND.muted, marginBottom: 4 },
+});

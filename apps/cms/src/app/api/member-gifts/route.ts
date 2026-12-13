@@ -1,10 +1,11 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest, requireMember } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
     if (!user) {
@@ -21,19 +22,22 @@ export async function GET(req: NextRequest) {
     }
 
     // Default to the authenticated user's own gifts
-    const memberGifts = db.getMemberGifts(user.id);
+    const memberGifts = db.getMemberGifts(user.id).filter(g => g.gift?.is_active);
     return NextResponse.json({ success: true, member_gifts: memberGifts });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to fetch member gifts' }, { status: 500 });
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const { errorResponse, user } = requireMember(req);
     if (errorResponse) return errorResponse;
 
     const body = await req.json();
+    if (body.action === 'claim' && body.gift_id) {
+      return NextResponse.json({success:true,member_gift:db.claimWelcomeGift(String(body.gift_id),user!.id)});
+    }
     if (!body.member_gift_id) {
       return NextResponse.json({ error: 'member_gift_id is required' }, { status: 400 });
     }
@@ -44,3 +48,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'Failed to redeem gift' }, { status: 400 });
   }
 }
+
+export const GET = withStorage(handleGET);
+export const POST = withStorage(handlePOST);

@@ -4,50 +4,26 @@ import {
   Text,
   StyleSheet,
   Platform,
-  TouchableOpacity,
+  Pressable,
 } from 'react-native';
-import { Feather, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { BrandLogo, PrototypeQrCode } from './PrototypeArtwork';
-import { computeMemberId, ThemeMode, PROTOTYPE_THEMES } from '../constants/prototypeTheme';
 import { ASPECT_RATIOS, RADII, SHADOWS, TYPO } from '../constants/uiTokens';
 
 interface MembershipCardViewProps {
-  name: string;
-  email: string;
-  theme?: ThemeMode;
+  name?: string;
+  membershipCode?: string;
   onPress?: () => void;
-  interactive?: boolean;
 }
 
-/**
- * Ultra-Luxury Digital Membership Pass (Apple Pay / Google Wallet Standard).
- *
- * Designed with:
- * - ISO/IEC 7810 Card Aspect Ratio (1.586 : 1)
- * - Deep Emerald Obsidian Brushed Titanium Gradient
- * - Specular Light Streak & Frosted Glass Highlights
- * - Metallic Copper/Gold EMV Smart Chip & Contactless NFC Waves
- * - Apple Card Monospace ID & Micro-embossed Typography
- */
 export const MembershipCardView: React.FC<MembershipCardViewProps> = ({
-  name,
-  email,
-  theme = 'dark',
-  onPress,
-  interactive = false,
+  name, membershipCode, onPress,
 }) => {
-  const t = PROTOTYPE_THEMES[theme];
-  const memberId = computeMemberId(email);
-  // Format member ID into luxury 4-digit blocks: e.g. "ILC · 4820 · 9140"
-  const rawNum = memberId.replace(/[^0-9]/g, '') || '84920';
-  const padded = (rawNum + '19283746').slice(0, 8);
-  const formattedCardNumber = `ILC · ${padded.slice(0, 4)} · ${padded.slice(4, 8)}`;
-
   const cardContent = (
     <View
       style={[
         styles.cardContainer,
-        SHADOWS.luxuryCard,
+        SHADOWS.elevated,
         Platform.OS === 'web' &&
           ({
             backgroundImage:
@@ -91,12 +67,17 @@ export const MembershipCardView: React.FC<MembershipCardViewProps> = ({
         <View style={styles.nativeGlow} />
       )}
 
+      <View pointerEvents="none" style={styles.rings}>
+        {Array.from({ length: 13 }, (_, i) => (
+          <View key={i} style={[styles.arc, { top: i * 7, left: i * 4 }]} />
+        ))}
+      </View>
       {/* Top Header Row: ILC Emblem, Tier Badge & Contactless Wave */}
       <View style={styles.topRow}>
         <View style={styles.brandRow}>
           <BrandLogo small theme="dark" />
           <View style={styles.tierPill}>
-            <Text style={styles.tierPillText}>OBSIDIAN RESERVE</Text>
+            <Text style={styles.tierPillText}>OBSIDIAN</Text>
           </View>
         </View>
 
@@ -122,8 +103,8 @@ export const MembershipCardView: React.FC<MembershipCardViewProps> = ({
 
           {/* Formatted Card Number (Apple Card style) */}
           <View style={styles.numberGroup}>
-            <Text style={styles.cardNumberText}>{formattedCardNumber}</Text>
-            <Text style={styles.cardTypeLabel}>DIGITAL PASS · VISA/PARTNER COMPATIBLE</Text>
+            <Text style={styles.cardNumberText} numberOfLines={1} adjustsFontSizeToFit>{membershipCode || 'ILC •••• ••••'}</Text>
+            <Text style={styles.cardTypeLabel}>DIGITAL MEMBERSHIP</Text>
           </View>
         </View>
       </View>
@@ -133,31 +114,32 @@ export const MembershipCardView: React.FC<MembershipCardViewProps> = ({
         <View style={styles.memberMetaCol}>
           <Text style={styles.microLabel}>CARDHOLDER</Text>
           <Text style={styles.memberNameText} numberOfLines={1}>
-            {(name || 'JUAN DELA CRUZ').toUpperCase()}
+            {(name || 'Your name').toUpperCase()}
           </Text>
 
           <View style={styles.validThruRow}>
-            <Text style={styles.microLabel}>VALID THRU</Text>
-            <Text style={styles.expiryValue}>12 / 28</Text>
             <View style={styles.statusActiveDot} />
-            <Text style={styles.statusText}>VERIFIED</Text>
+            <Text style={styles.statusText}>{membershipCode ? 'ACTIVE MEMBER' : 'CARD PREVIEW'}</Text>
           </View>
         </View>
 
         {/* Embedded Mini QR with Frosted Glass Frame */}
-        <View style={styles.qrGlassWrapper}>
-          <PrototypeQrCode seed={email || 'member@islandlivingchannel.tv'} />
-          <Text style={styles.qrSubHint}>SCAN 5% OFF</Text>
-        </View>
+        {membershipCode ? (
+          <View style={styles.qrGlassWrapper}>
+            <PrototypeQrCode seed={membershipCode} size={58} />
+          </View>
+        ) : <MaterialCommunityIcons name="lock-outline" color="#F1D285" size={26} />}
       </View>
     </View>
   );
 
-  if (interactive && onPress) {
+  if (onPress) {
     return (
-      <TouchableOpacity onPress={onPress} activeOpacity={0.94}>
+      <Pressable onPress={onPress} accessibilityRole="button"
+        accessibilityLabel={membershipCode ? 'Show digital card' : 'Sign in for your digital card'}
+        style={({ pressed }) => pressed && { opacity: 0.88 }}>
         {cardContent}
-      </TouchableOpacity>
+      </Pressable>
     );
   }
 
@@ -172,14 +154,17 @@ const styles = StyleSheet.create({
     backgroundColor: '#071F11',
     borderWidth: 1,
     borderColor: 'rgba(201, 220, 63, 0.4)',
-    paddingVertical: 18,
-    paddingHorizontal: 22,
+    minHeight: 186,
+    paddingVertical: 14,
+    paddingHorizontal: 17,
     justifyContent: 'space-between',
     position: 'relative',
     overflow: 'hidden',
-    marginTop: 10,
-    marginBottom: 10,
+    maxWidth: 435,
+    alignSelf: 'center',
   },
+  rings: { position: 'absolute', width: 300, height: 280, right: -118, bottom: -115, transform: [{ rotate: '-32deg' }] },
+  arc: { position: 'absolute', width: 305, height: 185, borderRadius: 155, borderWidth: 1, borderColor: 'rgba(201,228,146,0.19)' },
   nativeGlow: {
     position: 'absolute',
     top: -40,
@@ -310,13 +295,6 @@ const styles = StyleSheet.create({
     marginTop: 6,
     gap: 6,
   },
-  expiryValue: {
-    ...TYPO.caption,
-    color: '#D4E84B',
-    fontWeight: '700',
-    fontSize: 11.5,
-    marginRight: 6,
-  },
   statusActiveDot: {
     width: 6,
     height: 6,
@@ -331,8 +309,8 @@ const styles = StyleSheet.create({
   },
   qrGlassWrapper: {
     backgroundColor: 'rgba(255, 255, 255, 0.95)',
-    padding: 6,
-    borderRadius: 10,
+    padding: 0,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
@@ -342,12 +320,5 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 6,
   },
-  qrSubHint: {
-    ...TYPO.micro,
-    color: '#0A2414',
-    fontSize: 7.5,
-    fontWeight: '900',
-    letterSpacing: 0.4,
-    marginTop: 2,
-  },
+
 });

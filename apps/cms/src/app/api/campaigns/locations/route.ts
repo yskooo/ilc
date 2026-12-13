@@ -1,3 +1,4 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest, requireAdmin } from '@/lib/auth';
@@ -5,7 +6,7 @@ import { validateLocationInput } from '@ilc/shared';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
     const isAdmin = user && ['admin', 'editor', 'super_admin'].includes(user.role);
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const { errorResponse, user } = requireAdmin(req);
     if (errorResponse) return errorResponse;
@@ -48,3 +49,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'Failed to create location' }, { status: 500 });
   }
 }
+
+export const GET = withStorage(handleGET);
+export const POST = withStorage(handlePOST);

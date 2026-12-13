@@ -1,7 +1,7 @@
 import { Platform } from 'react-native';
 
 export type ThemeMode = 'dark' | 'light';
-export type PrototypeTab = 'home' | 'live' | 'rewards' | 'travel' | 'more';
+export type PrototypeTab = 'explore' | 'partners' | 'rewards' | 'bookings';
 
 import realYoutubeData from '../data/realYoutubeContent.json';
 
@@ -231,11 +231,10 @@ export const HUBS: Record<string, string> = {
 };
 
 export const TABS: [PrototypeTab, string][] = [
-  ['home', 'Watch'],
-  ['live', 'Live TV'],
+  ['explore', 'Explore'],
+  ['partners', 'Merchants'],
   ['rewards', 'Rewards'],
-  ['travel', 'Travel'],
-  ['more', 'More'],
+  ['bookings', 'Bookings'],
 ];
 
 export const LIVE_SCHEDULE: [string, string][] = [
@@ -361,37 +360,17 @@ export function computeMemberId(email: string): string {
   return `ILC-${num}`;
 }
 
-export function generateQrMatrix(seed: string): boolean[][] {
-  let h = 0;
-  for (const c of seed || 'guest') {
-    h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  }
-  const f = (x: number, y: number) =>
-    (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13);
-
-  const matrix: boolean[][] = [];
-  for (let y = 0; y < 21; y++) {
-    const row: boolean[] = [];
-    for (let x = 0; x < 21; x++) {
-      let on: boolean;
-      if (f(x, y)) {
-        const a = x > 13 ? x - 14 : x;
-        const b = y > 13 ? y - 14 : y;
-        on =
-          a === 0 ||
-          a === 6 ||
-          b === 0 ||
-          b === 6 ||
-          (a > 1 && a < 5 && b > 1 && b < 5);
-      } else {
-        h = (Math.imul(h, 1103515245) + 12345) >>> 0;
-        on = Boolean((h >>> 16) & 1);
-      }
-      row.push(on);
-    }
-    matrix.push(row);
-  }
-  return matrix;
+// Use the portable QR encoder directly, without the terminal renderer.
+export function generateQrMatrix(code: string): boolean[][] {
+  const QRCode = require('qrcode-terminal/vendor/QRCode');
+  const levels = require('qrcode-terminal/vendor/QRCode/QRErrorCorrectLevel');
+  const qr = new QRCode(0, levels.M);
+  qr.addData(code);
+  qr.make();
+  const size = qr.getModuleCount();
+  return Array.from({ length: size }, (_, row) =>
+    Array.from({ length: size }, (_, column) => qr.isDark(row, column))
+  );
 }
 
 const gr = (id: string, a: string, b: string) =>
@@ -432,7 +411,10 @@ export const SC: (() => string)[] = [
     `<g fill='#9be8ff' opacity='.12'><path d='M30 0H42L24 100H0Z'/><path d='M70 0H84L66 100H40Z'/><path d='M110 0H120L110 100H84Z'/></g><g fill='#ffb347'><ellipse cx='60' cy='40' rx='9' ry='5'/><path d='M69 40L77 35V45Z'/></g><g fill='#ff6f91'><ellipse cx='108' cy='28' rx='6' ry='3.5'/><path d='M114 28L120 24V32Z'/></g><g fill='#ffe066'><ellipse cx='36' cy='62' rx='5' ry='3'/><path d='M41 62L46 59V65Z'/></g><g fill='#e8575d'><circle cx='14' cy='94' r='9'/><circle cx='34' cy='97' r='8'/><circle cx='120' cy='95' r='10'/></g><g fill='#ffb347'><circle cx='70' cy='98' r='9'/><circle cx='150' cy='96' r='8'/></g><g fill='none' stroke='#fff' opacity='.4'><circle cx='80' cy='60' r='2'/><circle cx='84' cy='50' r='1.4'/><circle cx='78' cy='44' r='1'/></g>`,
 ];
 
-export const IC: Record<PrototypeTab, string> = {
+export const IC: Record<string, string> = {
+  explore: '<circle cx="12" cy="12" r="10"/>',
+  partners: '<rect x="3" y="7" width="18" height="13" rx="2"/>',
+  bookings: '<rect x="3" y="4" width="18" height="18" rx="2"/>',
   home: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5l5 2.5-5 2.5z"/>',
   live: '<circle cx="12" cy="12" r="2"/><path d="M7.8 7.8a6 6 0 000 8.4M16.2 7.8a6 6 0 010 8.4M4.9 4.9a10 10 0 000 14.2M19.1 4.9a10 10 0 010 14.2"/>',
   rewards:

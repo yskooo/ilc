@@ -1,4 +1,4 @@
-export type UserRole = 'member' | 'editor' | 'admin' | 'super_admin';
+export type UserRole = 'member' | 'merchant' | 'staff' | 'editor' | 'admin' | 'super_admin';
 
 export type AccountStatus = 'active' | 'suspended' | 'deleted';
 
@@ -9,6 +9,8 @@ export interface UserProfile {
   avatar_url?: string | null;
   account_status: AccountStatus;
   role: UserRole;
+  points_balance?: number;
+  merchant_name?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -40,6 +42,8 @@ export interface Video {
   description: string;
   media_path: string; // URL or storage path
   thumbnail_path: string; // URL or storage path
+  youtube_url?: string | null;
+  youtube_video_id?: string | null;
   duration_seconds: number | null;
   status: VideoStatus;
   is_featured: boolean;
@@ -47,15 +51,24 @@ export interface Video {
   created_by: string;
   categories: string[];
   tags: string[];
+  region_id?: string | null;
+  province_id?: string | null;
+  city_id?: string | null;
+  region_name?: string | null;
+  province_name?: string | null;
+  city_name?: string | null;
   created_at: string;
   updated_at: string;
 }
 
 export interface VideoCategory {
+  app_label?: string;
   id: string;
   name: string;
   slug: string;
   description?: string;
+  is_visible?: boolean;
+  sort_order?: number;
 }
 
 export interface VideoTag {
@@ -152,6 +165,49 @@ export interface AppSetting {
   updated_at: string;
 }
 
+export type MerchantOfferType = 'discount' | 'voucher' | 'reward';
+
+export interface MerchantOffer {
+  id: string;
+  promotion_image_url?: string;
+  merchant_user_id: string;
+  merchant_name: string;
+  title: string;
+  description: string;
+  discount_label: string;
+  offer_type: MerchantOfferType;
+  points_awarded: number;
+  city: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface MerchantRedemption {
+  id: string;
+  offer_id: string;
+  offer_title: string;
+  merchant_user_id: string;
+  merchant_name: string;
+  member_user_id: string;
+  member_display_name: string;
+  public_membership_code: string;
+  discount_applied: string;
+  points_earned: number;
+  receipt_amount?: number | null;
+  notes?: string | null;
+  redeemed_by_user_id: string;
+  redeemed_at: string;
+}
+
+export interface MerchantScanResult {
+  valid: boolean;
+  public_membership_code: string;
+  card_status: MembershipCardStatus;
+  member_display_name: string;
+  points_balance: number;
+}
+
 export interface AdminRoleRecord {
   id: string;
   user_id: string;
@@ -231,13 +287,13 @@ export interface PromotionalCampaignPerformance {
 export interface PlatformActivityItem {
   id: string;
   category:
-    | 'member_registered'
-    | 'video_published'
-    | 'video_viewed'
-    | 'promotion_clicked'
-    | 'voucher_issued'
-    | 'voucher_redeemed'
-    | 'feedback_submitted';
+  | 'member_registered'
+  | 'video_published'
+  | 'video_viewed'
+  | 'promotion_clicked'
+  | 'voucher_issued'
+  | 'voucher_redeemed'
+  | 'feedback_submitted';
   title: string;
   summary: string;
   actorDisplay: string; // Strictly privacy-safe (display name or opaque code, never email/credentials)
@@ -338,4 +394,90 @@ export interface YouTubeWatchResponse {
   source: 'api' | 'feed_fallback';
   channelId: string;
   channelTitle: string;
+}
+
+// --- DECEMBER 2026 MVP: HIERARCHICAL LOCATIONS ---
+export interface LocationRegion {
+  id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LocationProvince {
+  id: string;
+  region_id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LocationCity {
+  id: string;
+  province_id: string;
+  region_id: string;
+  name: string;
+  slug: string;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LocationHierarchyResponse {
+  regions: LocationRegion[];
+  provinces: LocationProvince[];
+  cities: LocationCity[];
+}
+
+// --- DECEMBER 2026 MVP: PARTNER APPLICATIONS ---
+export type PartnerApplicationStatus =
+  | 'Pending'
+  | 'Under Review'
+  | 'Additional Information Requested'
+  | 'Approved'
+  | 'Rejected';
+
+export interface PartnerApplication {
+  id: string;
+  business_name: string;
+  business_category: string;
+  owner_representative: string;
+  email: string;
+  contact_number: string;
+  business_address: string;
+  region_id: string;
+  province_id: string;
+  city_id: string;
+  region_name?: string;
+  province_name?: string;
+  city_name?: string;
+  business_description: string;
+  social_url?: string | null;
+  website_url?: string | null;
+  status: PartnerApplicationStatus;
+  internal_notes?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  /** Set when approval provisions the partner's restricted merchant portal account. */
+  merchant_user_id?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PartnerApplicationStatusHistory {
+  id: string;
+  application_id: string;
+  previous_status: PartnerApplicationStatus | null;
+  new_status: PartnerApplicationStatus;
+  internal_notes?: string | null;
+  changed_by: string;
+  changed_by_name?: string;
+  changed_at: string;
 }

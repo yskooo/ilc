@@ -6,8 +6,8 @@ const workspaceRoot = path.resolve(projectRoot, '../..');
 
 const config = getDefaultConfig(projectRoot);
 
-// Ensure Metro watches the shared packages in the monorepo
-config.watchFolders = [workspaceRoot];
+// CMS analytics writes and Next builds must not trigger mobile refreshes during playback.
+config.watchFolders = ['packages', 'node_modules'].map(folder => path.resolve(workspaceRoot, folder));
 
 config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, 'node_modules'),

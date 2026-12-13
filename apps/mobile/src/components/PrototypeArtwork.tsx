@@ -160,7 +160,10 @@ export const PrototypeTabIcon: React.FC<PrototypeTabIconProps> = ({ tab, color }
     });
   }
 
-  const iconMap: Record<PrototypeTab, React.ComponentProps<typeof Feather>['name']> = {
+  const iconMap: Record<string, React.ComponentProps<typeof Feather>['name']> = {
+    explore: 'compass',
+    partners: 'briefcase',
+    bookings: 'calendar',
     home: 'play-circle',
     live: 'radio',
     rewards: 'gift',
@@ -168,7 +171,7 @@ export const PrototypeTabIcon: React.FC<PrototypeTabIconProps> = ({ tab, color }
     more: 'menu',
   };
 
-  return <Feather name={iconMap[tab]} size={20} color={color} />;
+  return <Feather name={iconMap[tab] || 'compass'} size={20} color={color} />;
 };
 
 interface PrototypeQrCodeProps {
@@ -186,20 +189,20 @@ export const PrototypeQrCode: React.FC<PrototypeQrCodeProps> = ({
     height: size,
     borderRadius: size > 120 ? 22 : 14,
     backgroundColor: '#FFFFFF',
-    padding: size > 120 ? 14 : 6,
+    padding: Math.ceil(size * 4 / (matrix.length + 8)),
     flexShrink: 0,
   };
 
   if (Platform.OS === 'web') {
     let rects = '';
-    for (let y = 0; y < 21; y++) {
-      for (let x = 0; x < 21; x++) {
+    for (let y = 0; y < matrix.length; y++) {
+      for (let x = 0; x < matrix.length; x++) {
         if (matrix[y][x]) {
           rects += `<rect x="${x}" y="${y}" width="1" height="1"/>`;
         }
       }
     }
-    const svgHtml = `<svg viewBox="-1 -1 23 23" fill="#10252B" aria-label="Member QR code" style="width:100%;height:100%;display:block">${rects}</svg>`;
+    const svgHtml = `<svg viewBox="0 0 ${matrix.length} ${matrix.length}" shape-rendering="crispEdges" fill="#10252B" aria-label="Member QR code" style="width:100%;height:100%;display:block">${rects}</svg>`;
     return (
       <View style={boxStyle}>
         {React.createElement('div', {

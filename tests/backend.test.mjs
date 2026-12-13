@@ -15,6 +15,9 @@ import {
   validateVideoInput,
   validateLocationInput,
   validateWelcomeGiftInput,
+  extractYouTubeVideoId,
+  validatePartnerApplicationInput,
+  validateCategoryInput,
 } from '../packages/shared/dist/index.js';
 
 describe('1. Member Registration & Digital Card Invariants', () => {
@@ -172,5 +175,47 @@ describe('5. YouTube Channel Integration & Live Detection Strategy', () => {
     assert.strictEqual(isShortHelper('Boracay Full Episode', 'Long form doc', 1200), false);
     assert.strictEqual(isShortHelper('Bacolod Street Dance #short', '', null), true);
     assert.strictEqual(isShortHelper('Full Documentary', 'Archipelago stories', null), false);
+  });
+});
+
+describe('6. December MVP YouTube Extraction, Partner Applications & Category Validation', () => {
+  it('extracts 11-char YouTube video IDs from watch, share, embed, shorts, and raw IDs', () => {
+    assert.strictEqual(extractYouTubeVideoId('https://www.youtube.com/watch?v=P-iu1vverWQ'), 'P-iu1vverWQ');
+    assert.strictEqual(extractYouTubeVideoId('https://youtu.be/P-iu1vverWQ?t=12'), 'P-iu1vverWQ');
+    assert.strictEqual(extractYouTubeVideoId('https://www.youtube.com/shorts/ef4wFgaA1Rw'), 'ef4wFgaA1Rw');
+    assert.strictEqual(extractYouTubeVideoId('P-iu1vverWQ'), 'P-iu1vverWQ');
+    assert.strictEqual(extractYouTubeVideoId('not-a-valid-id'), null);
+  });
+
+  it('validates partner application required fields and optional URLs', () => {
+    const invalid = validatePartnerApplicationInput({
+      business_name: 'A',
+      email: 'bad-email',
+      contact_number: '123',
+    });
+    assert.strictEqual(invalid.valid, false);
+    assert.ok(invalid.errors.business_name);
+    assert.ok(invalid.errors.email);
+    assert.ok(invalid.errors.contact_number);
+
+    const valid = validatePartnerApplicationInput({
+      business_name: 'Calea Pastries & Coffee',
+      business_category: 'Restaurant / Café',
+      owner_representative: 'Elena Reyes',
+      email: 'elena@calea.ph',
+      contact_number: '+63 917 555 1234',
+      business_address: '15th Lacson St, Bacolod City',
+      region_id: 'reg-nir-wv',
+      province_id: 'prov-neg-occ',
+      city_id: 'city-bacolod',
+      business_description: 'Iconic Bacolod dessert café serving homemade cakes and local coffee.',
+      website_url: 'https://calea.ph',
+    });
+    assert.strictEqual(valid.valid, true);
+  });
+
+  it('validates category creation input', () => {
+    assert.strictEqual(validateCategoryInput({ name: 'X' }).valid, false);
+    assert.strictEqual(validateCategoryInput({ name: 'Local Experiences', sort_order: 6 }).valid, true);
   });
 });

@@ -1,11 +1,12 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { generateToken } from '@/lib/auth';
+import { generateToken, verifyPassword } from '@/lib/auth';
 import { validateAuthInput } from '@ilc/shared';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json();
     const validation = validateAuthInput(body);
@@ -15,7 +16,7 @@ export async function POST(req: NextRequest) {
     }
 
     const user = db.findUserByEmail(body.email);
-    if (!user || user.password_hash !== body.password) {
+    if (!user || !verifyPassword(body.password, user.password_hash)) {
       return NextResponse.json({ error: 'Invalid email or password' }, { status: 401 });
     }
 
@@ -67,3 +68,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withStorage(handlePOST);

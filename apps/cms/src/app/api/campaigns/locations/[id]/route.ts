@@ -1,10 +1,11 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { requireAdmin } from '@/lib/auth';
 
 export const dynamic = 'force-dynamic';
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+async function handlePUT(req: NextRequest, { params }: { params: { id: string } }) {
   try {
     const { errorResponse, user } = requireAdmin(req);
     if (errorResponse) return errorResponse;
@@ -17,3 +18,5 @@ export async function PUT(req: NextRequest, { params }: { params: { id: string }
     return NextResponse.json({ error: err.message || 'Failed to update location' }, { status: 500 });
   }
 }
+
+export const PUT = withStorage(handlePUT);

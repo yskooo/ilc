@@ -40,3 +40,12 @@ yarn-error.log*
 Thumbs.db
 .idea/
 .vscode/
+
+.vercel/
+*.tsbuildinfo
+apps/cms/data/db.json
+.env.*
+!.env.example
+
+.vercel
+.env*

@@ -1,5 +1,6 @@
 'use client';
 
+import { formatILCDate } from '@ilc/shared';
 import React, { useState, useEffect, useCallback } from 'react';
 import {
   AnalyticsDashboardSummary,
@@ -641,7 +642,7 @@ export default function AnalyticsInsightsModule() {
           </div>
           {summary?.period.earliestDataTimestamp && (
             <span style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-              Reliable records begin {new Date(summary.period.earliestDataTimestamp).toLocaleDateString()}
+              Reliable records begin {formatILCDate(summary.period.earliestDataTimestamp)}
             </span>
           )}
         </div>
@@ -832,8 +833,8 @@ export default function AnalyticsInsightsModule() {
                   Membership Growth Over Time
                 </h3>
                 <p style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-                  Based on verified member registration timestamps ({new Date(summary.period.startDate).toLocaleDateString()} –{' '}
-                  {new Date(summary.period.endDate).toLocaleDateString()}).
+                  Based on verified member registration timestamps ({formatILCDate(summary.period.startDate)} –{' '}
+                  {formatILCDate(summary.period.endDate)}).
                 </p>
               </div>
 
@@ -876,7 +877,7 @@ export default function AnalyticsInsightsModule() {
                   Promotional & Voucher Performance
                 </h3>
                 <p style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-                  Separates promotional clicks, welcome voucher issuances, and verified partner redemptions.
+                  Separates promotional clicks, welcome voucher issuances, and verified merchant redemptions.
                 </p>
               </div>
 
@@ -956,7 +957,7 @@ export default function AnalyticsInsightsModule() {
                             {camp.type === 'welcome_gift'
                               ? 'Welcome Gift Voucher'
                               : camp.type === 'partner_offer'
-                              ? 'Partner Booking / Offer'
+                              ? 'Merchant Booking / Offer'
                               : 'Promotional Banner'}
                           </p>
                         </td>
@@ -1027,7 +1028,7 @@ export default function AnalyticsInsightsModule() {
                       promotion_clicked: { bg: 'var(--sun-tint)', color: '#854d0e', label: 'Promo Click' },
                       voucher_issued: { bg: 'var(--palm-light)', color: 'var(--palm-green)', label: 'Voucher Issued' },
                       voucher_redeemed: { bg: '#dcfce7', color: '#166534', label: 'Voucher Redeemed' },
-                      feedback_submitted: { bg: '#fef3c7', color: '#92400e', label: 'Partner Review' },
+                      feedback_submitted: { bg: '#fef3c7', color: '#92400e', label: 'Merchant Review' },
                     };
                     const st = badgeStyle[act.category] || {
                       bg: 'var(--surface-alt)',
@@ -1060,12 +1061,7 @@ export default function AnalyticsInsightsModule() {
                             {st.label}
                           </span>
                           <span style={{ fontSize: '11px', color: 'var(--muted-text)' }}>
-                            {new Date(act.occurredAt).toLocaleString([], {
-                              month: 'short',
-                              day: 'numeric',
-                              hour: '2-digit',
-                              minute: '2-digit',
-                            })}
+                            {formatILCDate(act.occurredAt, true)}
                           </span>
                         </div>
                         <p style={{ fontSize: '13px', fontWeight: 600, color: 'var(--ink)' }}>{act.summary}</p>

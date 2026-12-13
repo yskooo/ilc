@@ -1,0 +1,714 @@
+{
+  "categories": [
+    {
+      "id": "c1",
+      "name": "Islands & Beaches",
+      "slug": "islands-beaches",
+      "description": "Beaches and coastal escapes",
+      "is_visible": false,
+      "sort_order": 10
+    },
+    {
+      "id": "c2",
+      "name": "Food & Dining",
+      "slug": "food-dining",
+      "description": "Island delicacies and fresh seafood",
+      "is_visible": true,
+      "sort_order": 10
+    },
+    {
+      "id": "c3",
+      "name": "Resorts & Stays",
+      "slug": "resorts-stays",
+      "description": "Eco-luxury villas and stays",
+      "is_visible": true,
+      "sort_order": 10
+    },
+    {
+      "id": "c4",
+      "name": "Culture & Festivals",
+      "slug": "culture-festivals",
+      "description": "Local fiestas and traditions",
+      "is_visible": true,
+      "sort_order": 10
+    },
+    {
+      "id": "c5",
+      "name": "Adventure & Diving",
+      "slug": "adventure-diving",
+      "description": "Surfing, reefs, and hikes",
+      "is_visible": true,
+      "sort_order": 10
+    },
+    {
+      "id": "c6",
+      "name": "Wellness & Nature",
+      "slug": "wellness-nature",
+      "description": "Restorative island sanctuaries",
+      "is_visible": true,
+      "sort_order": 10
+    },
+    {
+      "id": "c-mvp-1",
+      "name": "Travel",
+      "slug": "travel",
+      "description": "Coastal escapes, island routes, and travel features",
+      "is_visible": true,
+      "sort_order": 1
+    },
+    {
+      "id": "c-mvp-2",
+      "name": "Food",
+      "slug": "food",
+      "description": "Local dining, heritage delicacies, and culinary trails",
+      "is_visible": true,
+      "sort_order": 2
+    },
+    {
+      "id": "c-mvp-3",
+      "name": "Lifestyle",
+      "slug": "lifestyle",
+      "description": "Island living, design, wellness, and hospitality",
+      "is_visible": true,
+      "sort_order": 3
+    },
+    {
+      "id": "c-mvp-4",
+      "name": "Culture & Heritage",
+      "slug": "culture-heritage",
+      "description": "Ancestral homes, local crafts, and traditions",
+      "is_visible": true,
+      "sort_order": 4
+    },
+    {
+      "id": "c-mvp-5",
+      "name": "Events",
+      "slug": "events",
+      "description": "Festivals, cultural gatherings, and live coverage",
+      "is_visible": true,
+      "sort_order": 5
+    },
+    {
+      "id": "c-mvp-6",
+      "name": "Local Experiences",
+      "slug": "local-experiences",
+      "description": "Guided tours, artisan workshops, and community spots",
+      "is_visible": true,
+      "sort_order": 6
+    }
+  ],
+  "regions": [
+    {
+      "id": "reg-nir-wv",
+      "name": "Negros Island Region / Western Visayas",
+      "slug": "negros-western-visayas",
+      "is_active": true,
+      "sort_order": 1,
+      "created_at": "2026-12-04T20:50:23.291Z",
+      "updated_at": "2026-12-04T20:50:23.291Z"
+    },
+    {
+      "id": "reg-cv",
+      "name": "Central Visayas",
+      "slug": "central-visayas",
+      "is_active": true,
+      "sort_order": 2,
+      "created_at": "2026-12-04T20:50:23.291Z",
+      "updated_at": "2026-12-04T20:50:23.291Z"
+    },
+    {
+      "id": "reg-ncr",
+      "name": "Metro Manila (NCR)",
+      "slug": "ncr",
+      "is_active": true,
+      "sort_order": 1,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "reg-luzon-n",
+      "name": "Northern Luzon & Cordillera",
+      "slug": "northern-luzon",
+      "is_active": true,
+      "sort_order": 2,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "reg-mimaropa",
+      "name": "Palawan & MIMAROPA",
+      "slug": "palawan-mimaropa",
+      "is_active": true,
+      "sort_order": 3,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "reg-bicol",
+      "name": "Bicol Region",
+      "slug": "bicol",
+      "is_active": true,
+      "sort_order": 4,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "reg-mindanao",
+      "name": "Mindanao (Davao & Siargao)",
+      "slug": "mindanao",
+      "is_active": true,
+      "sort_order": 7,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    }
+  ],
+  "provinces": [
+    {
+      "id": "prov-neg-occ",
+      "region_id": "reg-nir-wv",
+      "name": "Negros Occidental",
+      "slug": "negros-occidental",
+      "is_active": true,
+      "sort_order": 1,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "prov-iloilo",
+      "region_id": "reg-nir-wv",
+      "name": "Iloilo",
+      "slug": "iloilo",
+      "is_active": true,
+      "sort_order": 2,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "prov-cebu",
+      "region_id": "reg-cv",
+      "name": "Cebu",
+      "slug": "cebu",
+      "is_active": true,
+      "sort_order": 3,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "prov-ncr",
+      "region_id": "reg-ncr",
+      "name": "Metro Manila",
+      "slug": "metro-manila",
+      "is_active": true,
+      "sort_order": 1,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-batanes",
+      "region_id": "reg-luzon-n",
+      "name": "Batanes",
+      "slug": "batanes",
+      "is_active": true,
+      "sort_order": 2,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-benguet",
+      "region_id": "reg-luzon-n",
+      "name": "Benguet",
+      "slug": "benguet",
+      "is_active": true,
+      "sort_order": 3,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-palawan",
+      "region_id": "reg-mimaropa",
+      "name": "Palawan",
+      "slug": "palawan",
+      "is_active": true,
+      "sort_order": 4,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-albay",
+      "region_id": "reg-bicol",
+      "name": "Albay",
+      "slug": "albay",
+      "is_active": true,
+      "sort_order": 5,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-aklan",
+      "region_id": "reg-nir-wv",
+      "name": "Aklan",
+      "slug": "aklan",
+      "is_active": true,
+      "sort_order": 7,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-bohol",
+      "region_id": "reg-cv",
+      "name": "Bohol",
+      "slug": "bohol",
+      "is_active": true,
+      "sort_order": 10,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-neg-or",
+      "region_id": "reg-cv",
+      "name": "Negros Oriental",
+      "slug": "negros-oriental",
+      "is_active": true,
+      "sort_order": 11,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-surigao-n",
+      "region_id": "reg-mindanao",
+      "name": "Surigao del Norte",
+      "slug": "surigao-del-norte",
+      "is_active": true,
+      "sort_order": 12,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    },
+    {
+      "id": "prov-davao-s",
+      "region_id": "reg-mindanao",
+      "name": "Davao del Sur",
+      "slug": "davao-del-sur",
+      "is_active": true,
+      "sort_order": 13,
+      "created_at": "2026-12-10T18:55:25.245Z",
+      "updated_at": "2026-12-10T18:55:25.245Z"
+    }
+  ],
+  "cities": [
+    {
+      "id": "city-bacolod",
+      "province_id": "prov-neg-occ",
+      "region_id": "reg-nir-wv",
+      "name": "Bacolod City",
+      "slug": "bacolod-city",
+      "is_active": true,
+      "sort_order": 1,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "city-silay",
+      "province_id": "prov-neg-occ",
+      "region_id": "reg-nir-wv",
+      "name": "Silay City",
+      "slug": "silay-city",
+      "is_active": true,
+      "sort_order": 2,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "city-talisay",
+      "province_id": "prov-neg-occ",
+      "region_id": "reg-nir-wv",
+      "name": "Talisay City",
+      "slug": "talisay-city",
+      "is_active": true,
+      "sort_order": 3,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "city-sipalay",
+      "province_id": "prov-neg-occ",
+      "region_id": "reg-nir-wv",
+      "name": "Sipalay City",
+      "slug": "sipalay-city",
+      "is_active": true,
+      "sort_order": 4,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "city-iloilo",
+      "province_id": "prov-iloilo",
+      "region_id": "reg-nir-wv",
+      "name": "Iloilo City",
+      "slug": "iloilo-city",
+      "is_active": true,
+      "sort_order": 5,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "city-cebu",
+      "province_id": "prov-cebu",
+      "region_id": "reg-cv",
+      "name": "Cebu City",
+      "slug": "cebu-city",
+      "is_active": true,
+      "sort_order": 6,
+      "created_at": "2026-12-04T20:50:23.293Z",
+      "updated_at": "2026-12-04T20:50:23.293Z"
+    },
+    {
+      "id": "city-makati",
+      "province_id": "prov-ncr",
+      "region_id": "reg-ncr",
+      "name": "Makati / BGC",
+      "slug": "makati-bgc",
+      "is_active": true,
+      "sort_order": 1,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-basco",
+      "province_id": "prov-batanes",
+      "region_id": "reg-luzon-n",
+      "name": "Basco",
+      "slug": "basco",
+      "is_active": true,
+      "sort_order": 2,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-baguio",
+      "province_id": "prov-benguet",
+      "region_id": "reg-luzon-n",
+      "name": "Baguio City",
+      "slug": "baguio-city",
+      "is_active": true,
+      "sort_order": 3,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-elnido",
+      "province_id": "prov-palawan",
+      "region_id": "reg-mimaropa",
+      "name": "El Nido",
+      "slug": "el-nido",
+      "is_active": true,
+      "sort_order": 4,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-coron",
+      "province_id": "prov-palawan",
+      "region_id": "reg-mimaropa",
+      "name": "Coron",
+      "slug": "coron",
+      "is_active": true,
+      "sort_order": 5,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-legazpi",
+      "province_id": "prov-albay",
+      "region_id": "reg-bicol",
+      "name": "Legazpi City",
+      "slug": "legazpi-city",
+      "is_active": true,
+      "sort_order": 6,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-boracay",
+      "province_id": "prov-aklan",
+      "region_id": "reg-nir-wv",
+      "name": "Boracay (Malay)",
+      "slug": "boracay",
+      "is_active": true,
+      "sort_order": 7,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-panglao",
+      "province_id": "prov-bohol",
+      "region_id": "reg-cv",
+      "name": "Panglao",
+      "slug": "panglao",
+      "is_active": true,
+      "sort_order": 13,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-dumaguete",
+      "province_id": "prov-neg-or",
+      "region_id": "reg-cv",
+      "name": "Dumaguete City",
+      "slug": "dumaguete-city",
+      "is_active": true,
+      "sort_order": 14,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-siargao",
+      "province_id": "prov-surigao-n",
+      "region_id": "reg-mindanao",
+      "name": "Siargao (General Luna)",
+      "slug": "siargao",
+      "is_active": true,
+      "sort_order": 15,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-davao",
+      "province_id": "prov-davao-s",
+      "region_id": "reg-mindanao",
+      "name": "Davao City",
+      "slug": "davao-city",
+      "is_active": true,
+      "sort_order": 16,
+      "created_at": "2026-12-10T18:55:25.246Z",
+      "updated_at": "2026-12-10T18:55:25.246Z"
+    },
+    {
+      "id": "city-1796929402303",
+      "province_id": "prov-ncr",
+      "region_id": "reg-ncr",
+      "name": "Quezon City",
+      "slug": "metro-manila-quezon-city",
+      "is_active": true,
+      "sort_order": 18,
+      "created_at": "2026-12-10T19:03:22.303Z",
+      "updated_at": "2026-12-10T19:03:22.303Z"
+    }
+  ],
+  "videos": [
+    {
+      "youtube_video_id": "ZfxZC_toy1U",
+      "status": "published",
+      "is_featured": true
+    },
+    {
+      "youtube_video_id": "YYjXRYsN_vI",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "c3wIGuHU9_g",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "e-amv1IqNII",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "5suaT2DBn8Q",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "xh-VOGgayAM",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "ifiTqsIdsr0",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "GVsZdPa4Ysw",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "m30EedB18F8",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "rshOmpXvlts",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "ePNfN26LulU",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "oRwpKm3h4Yo",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "_gbCkEfQk2I",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "Tdr4SLXxjWo",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "iY1yQFrU7IA",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "MVG9v_lljNY",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "F2ubja4GBDQ",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "a7BudHDyixY",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "O9Vt0rFPRWk",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "pN4KLssrjQQ",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "qLxglX7r5i8",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "YnKHa2eUAPA",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "inJNqZLnU40",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "-rQ1Vtlh6i0",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "UY9mh_t661M",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "AUi_kw2coHk",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "RI2eOuNNyfU",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "ra2YbcVO9fI",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "7roB7OAYftQ",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "lMGX7J25Qz4",
+      "status": "published",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "ef4wFgaA1Rw",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "U7mnTpskjF0",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "9efniegINtg",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "Vzu-aNz2_X4",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "v0HVWIjEVA4",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "JL5VSeYhElM",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "N_rOQWv16Yo",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "pb8-VpSmwnk",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "q3Q9vCDMXIo",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "AqkFUPX1lX4",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "m3NeFyz2h24",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "JrDq-hBqclY",
+      "status": "draft",
+      "is_featured": false
+    },
+    {
+      "youtube_video_id": "P-iu1vverWQ",
+      "status": "draft",
+      "is_featured": false
+    }
+  ]
+}

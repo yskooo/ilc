@@ -1,3 +1,4 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   YouTubeWatchResponse,
@@ -454,7 +455,7 @@ async function fetchFromYouTubeFeedFallback(channelId: string): Promise<YouTubeW
   };
 }
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const pageToken = searchParams.get('pageToken') || null;
@@ -504,3 +505,5 @@ export async function GET(req: NextRequest) {
     );
   }
 }
+
+export const GET = withStorage(handleGET);

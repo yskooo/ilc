@@ -1,3 +1,4 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest, requireAdmin } from '@/lib/auth';
@@ -5,11 +6,11 @@ import { validateWelcomeGiftInput } from '@ilc/shared';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(req: NextRequest) {
+async function handleGET(req: NextRequest) {
   try {
     const user = getUserFromRequest(req);
     const isAdmin = user && ['admin', 'editor', 'super_admin'].includes(user.role);
-    const activeOnly = !isAdmin;
+    const activeOnly = !isAdmin || req.nextUrl.searchParams.get('view') === 'app';
 
     const gifts = db.getWelcomeGifts(activeOnly);
     return NextResponse.json({ success: true, gifts });
@@ -18,7 +19,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const { errorResponse, user } = requireAdmin(req);
     if (errorResponse) return errorResponse;
@@ -27,16 +28,14 @@ export async function POST(req: NextRequest) {
     const validation = validateWelcomeGiftInput(body);
 
     if (!validation.valid) {
-      return NextResponse.json({ error: 'Validation failed', details: validation.errors }, { status: 400 });
+      return NextResponse.json({ error: Object.values(validation.errors)[0], details: validation.errors }, { status: 400 });
     }
 
     const gift = db.createWelcomeGift(
       {
         title: body.title,
         description: body.description,
-        image_path:
-          body.image_path ||
-          'https://images.unsplash.com/photo-1525385133512-2f3bdd039054?q=80&w=800&auto=format&fit=crop',
+        image_path: body.image_path || '',
         is_active: body.is_active !== undefined ? !!body.is_active : true,
         new_member_only: body.new_member_only !== undefined ? !!body.new_member_only : true,
         starts_at: body.starts_at || new Date().toISOString(),
@@ -53,3 +52,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'Failed to create welcome gift' }, { status: 500 });
   }
 }
+
+export const GET = withStorage(handleGET);
+export const POST = withStorage(handlePOST);

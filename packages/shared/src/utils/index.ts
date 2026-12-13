@@ -92,3 +92,15 @@ export function sanitizeMemberForDirectory(user: UserProfile, membershipCode: st
     created_at: user.created_at,
   };
 }
+
+/** Keep calendar dates stable across devices. Show event times in Philippine time. */
+export function formatILCDate(value?: string | null, time = false): string {
+  if (!value) return '—';
+  const calendar = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const date = new Date(calendar ? value + 'T00:00:00Z' : value);
+  if (!Number.isFinite(date.getTime())) return '—';
+  return date.toLocaleString('en-PH', {
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: calendar ? 'UTC' : 'Asia/Manila',
+    ...(time && !calendar ? { hour: 'numeric', minute: '2-digit', hour12: true } : {}),
+  });
+}

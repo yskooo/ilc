@@ -1,0 +1,22 @@
+import { withStorage } from '@/lib/db';
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db';
+
+export const dynamic = 'force-dynamic';
+
+async function handleGET() {
+  // Publish only listing fields. Applications and reviewer notes stay in the admin API.
+  const { cities } = db.getLocationHierarchy(true);
+  const merchants = db.getPartnerApplications({ status: 'Approved' })
+    .filter(app => !app.city_id || cities.some(city => city.id === app.city_id)).map(application => ({
+    id: application.id,
+    name: application.business_name,
+    category: application.business_category,
+    city: application.city_name || '',
+    province: application.province_name || '',
+    description: application.business_description,
+  }));
+  return NextResponse.json({ merchants });
+}
+
+export const GET = withStorage(handleGET);

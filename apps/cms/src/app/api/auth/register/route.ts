@@ -1,11 +1,12 @@
+import { withStorage } from '@/lib/db';
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
-import { generateToken } from '@/lib/auth';
+import { generateToken, hashPassword } from '@/lib/auth';
 import { validateAuthInput } from '@ilc/shared';
 
 export const dynamic = 'force-dynamic';
 
-export async function POST(req: NextRequest) {
+async function handlePOST(req: NextRequest) {
   try {
     const body = await req.json();
     const validation = validateAuthInput(body);
@@ -19,7 +20,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'An account with this email already exists' }, { status: 409 });
     }
 
-    const { user, membership } = db.createUser(body.email, body.password, body.display_name, 'member');
+    const hashedPassword = hashPassword(body.password);
+    const { user, membership } = db.createUser(body.email, hashedPassword, body.display_name, 'member');
     const token = generateToken(user);
 
     const safeUser = {
@@ -53,3 +55,5 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: err.message || 'Internal server error' }, { status: 500 });
   }
 }
+
+export const POST = withStorage(handlePOST);

@@ -1,239 +1,62 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  TouchableOpacity,
-  StyleSheet,
-  Platform,
-} from 'react-native';
+import { Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import {
-  TABS,
-  PrototypeTab,
-  ThemeMode,
-  PROTOTYPE_THEMES,
-} from '../constants/prototypeTheme';
-import { FONT_STACK, TYPO } from '../constants/uiTokens';
+import { PrototypeTab, TABS } from '../constants/prototypeTheme';
+import { FONT_STACK, ISLAND, SHADOWS } from '../constants/uiTokens';
 
 export type TabType = PrototypeTab;
-
-interface BottomNavProps {
-  currentTab: PrototypeTab;
-  onSelectTab: (tab: PrototypeTab) => void;
-  theme?: ThemeMode;
-}
-
-export const BottomNav: React.FC<BottomNavProps> = ({
-  currentTab,
-  onSelectTab,
-  theme = 'dark',
-}) => {
-  const t = PROTOTYPE_THEMES[theme];
-  const isDark = theme === 'dark';
-
-  // Apple SF Symbols - aligned icon mapping
-  const renderTabIcon = (tab: PrototypeTab, color: string, active: boolean) => {
-    switch (tab) {
-      case 'home':
-        return (
-          <Ionicons
-            name={active ? 'tv' : 'tv-outline'}
-            size={20}
-            color={color}
-          />
-        );
-      case 'live':
-        return (
-          <View style={styles.liveIconContainer}>
-            <Ionicons
-              name={active ? 'radio' : 'radio-outline'}
-              size={20}
-              color={color}
-            />
-            {/* Live broadcast pulse dot */}
-            <View
-              style={[
-                styles.liveBeaconDot,
-                { borderColor: isDark ? '#0A2417' : '#FFFFFF' },
-              ]}
-            />
-          </View>
-        );
-      case 'rewards':
-        return (
-          <Ionicons
-            name={active ? 'ticket' : 'ticket-outline'}
-            size={20}
-            color={color}
-          />
-        );
-      case 'travel':
-        return (
-          <Ionicons
-            name={active ? 'compass' : 'compass-outline'}
-            size={21}
-            color={color}
-          />
-        );
-      case 'more':
-        return (
-          <Ionicons
-            name={active ? 'grid' : 'grid-outline'}
-            size={19}
-            color={color}
-          />
-        );
-      default:
-        return (
-          <Ionicons
-            name={active ? 'apps' : 'apps-outline'}
-            size={20}
-            color={color}
-          />
-        );
-    }
-  };
-
-  const activeTint = isDark ? '#C9DC3F' : '#0B6A2E';
-  const inactiveTint = isDark
-    ? 'rgba(255, 255, 255, 0.44)'
-    : 'rgba(20, 31, 24, 0.46)';
-
-  return (
-    <View style={styles.floatingDockWrapper} pointerEvents="box-none">
-      <View
-        style={[
-          styles.liquidGlassBar,
-          {
-            backgroundColor: isDark
-              ? 'rgba(10, 28, 18, 0.82)'
-              : 'rgba(255, 255, 255, 0.86)',
-            borderColor: isDark
-              ? 'rgba(255, 255, 255, 0.16)'
-              : 'rgba(0, 0, 0, 0.08)',
-          },
-          Platform.OS === 'web' &&
-            ({
-              backdropFilter: 'blur(30px) saturate(210%)',
-              WebkitBackdropFilter: 'blur(30px) saturate(210%)',
-              boxShadow: isDark
-                ? '0 16px 36px -6px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 255, 255, 0.22), inset 0 -1px 1px rgba(0, 0, 0, 0.4)'
-                : '0 12px 30px -4px rgba(0, 0, 0, 0.12), inset 0 1px 1.5px rgba(255, 255, 255, 0.95), inset 0 -1px 1px rgba(0, 0, 0, 0.04)',
-            } as any),
-        ]}
-      >
-        <View style={styles.tabsRow}>
-          {TABS.map(([key, label]) => {
-            const isActive = currentTab === key;
-            const color = isActive ? activeTint : inactiveTint;
-
-            return (
-              <TouchableOpacity
-                key={key}
-                style={[
-                  styles.tabButton,
-                  isActive && [
-                    styles.activeLiquidPill,
-                    {
-                      backgroundColor: isDark
-                        ? 'rgba(201, 220, 63, 0.14)'
-                        : 'rgba(11, 106, 46, 0.09)',
-                      borderColor: isDark
-                        ? 'rgba(201, 220, 63, 0.28)'
-                        : 'rgba(11, 106, 46, 0.18)',
-                    },
-                  ],
-                ]}
-                onPress={() => onSelectTab(key)}
-                activeOpacity={0.7}
-              >
-                <View style={styles.iconWrap}>
-                  {renderTabIcon(key, color, isActive)}
-                </View>
-
-                <Text
-                  style={[
-                    styles.tabLabel,
-                    {
-                      color,
-                      fontWeight: isActive ? '700' : '500',
-                    },
-                  ]}
-                  numberOfLines={1}
-                >
-                  {label}
-                </Text>
-              </TouchableOpacity>
-            );
-          })}
-        </View>
-      </View>
-    </View>
-  );
+type Icon = React.ComponentProps<typeof Ionicons>['name'];
+const icons: Record<PrototypeTab, [Icon, Icon]> = {
+  explore: ['compass-outline', 'compass'],
+  partners: ['storefront-outline', 'storefront'],
+  rewards: ['gift-outline', 'gift'],
+  bookings: ['bed-outline', 'bed'],
 };
 
+interface Props {
+  currentTab: PrototypeTab;
+  onSelectTab: (tab: PrototypeTab) => void;
+  onCard: () => void;
+}
+
+export function BottomNav({ currentTab, onSelectTab, onCard }: Props) {
+  const compact = useWindowDimensions().width < 360;
+  return (
+    <View pointerEvents="box-none" style={styles.frame}>
+    <View style={[styles.dock, compact && { paddingHorizontal: 3 }]}>
+      {TABS.map(([key, label], index) => {
+        const active = key === currentTab;
+        const tint = active ? '#FFFFFF' : '#BCEADE';
+        return (
+          <React.Fragment key={key}>
+            {index === 2 && (
+              <Pressable onPress={onCard} accessibilityLabel="Digital card" accessibilityRole="button"
+                style={({ pressed }) => [styles.card, compact && { width: 44, height: 44 }, pressed && styles.pressed]}>
+                <Ionicons name="qr-code" size={23} color="#005442" />
+              </Pressable>
+            )}
+            <Pressable accessibilityRole="tab" accessibilityLabel={label} accessibilityState={{ selected: active }}
+              onPress={() => onSelectTab(key)} style={({ pressed }) => [styles.tab, active && styles.active, pressed && styles.pressed]}>
+              <Ionicons name={icons[key][active ? 1 : 0]} size={23} color={tint} />
+              <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.label, { fontSize: compact ? 10 : 11, color: tint, fontWeight: active ? '700' : '500' }]}>{label}</Text>
+            </Pressable>
+          </React.Fragment>
+        );
+      })}
+    </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  floatingDockWrapper: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: Platform.OS === 'ios' ? 34 : 26,
-    zIndex: 30,
-  },
-  liquidGlassBar: {
-    width: '100%',
-    maxWidth: 400,
-    height: 64,
-    borderRadius: 32,
-    borderWidth: 1,
-    paddingHorizontal: 6,
-    paddingVertical: 5,
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
-  tabsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    width: '100%',
-  },
-  tabButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 5,
-    borderRadius: 22,
-    borderWidth: 1,
-    borderColor: 'transparent',
-    gap: 2.5,
-  },
-  activeLiquidPill: {
-    // Styling applied when active
-  },
-  iconWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 22,
-  },
-  liveIconContainer: {
-    position: 'relative',
-  },
-  liveBeaconDot: {
-    position: 'absolute',
-    top: -2,
-    right: -4,
-    width: 6.5,
-    height: 6.5,
-    borderRadius: 3.5,
-    backgroundColor: '#EF4444',
-    borderWidth: 1.5,
-  },
-  tabLabel: {
-    fontFamily: FONT_STACK,
-    fontSize: 10,
-    letterSpacing: -0.1,
-  },
+  frame: { position: 'absolute', left: 12, right: 12, bottom: 12, zIndex: 20, alignItems: 'center',
+    ...(Platform.OS === 'web' ? { bottom: 'max(14px, env(safe-area-inset-bottom))' as any } : {}) },
+  dock: { ...SHADOWS.elevated, width: '100%', maxWidth: 488, borderRadius: 36, flexDirection: 'row',
+    backgroundColor: ISLAND.green, alignItems: 'center', padding: 6 },
+  card: { width: 50, height: 50, borderRadius: 25, marginHorizontal: 3, backgroundColor: '#D5F99C',
+    alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, minHeight: 52, borderRadius: 27, alignItems: 'center', justifyContent: 'center', gap: 3 },
+  active: { backgroundColor: 'rgba(255,255,255,0.16)' },
+  pressed: { opacity: 0.75 },
+  label: { fontFamily: FONT_STACK, fontSize: 11.5, letterSpacing: -0.2 },
 });

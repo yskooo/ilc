@@ -1,3 +1,5 @@
+import editorial from '../../data/editorial.json';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import fs from 'fs';
 import path from 'path';
 import {
@@ -21,6 +23,17 @@ import {
   ContentPerformanceItem,
   PromotionalCampaignPerformance,
   PlatformActivityItem,
+  LocationRegion,
+  LocationProvince,
+  LocationCity,
+  LocationHierarchyResponse,
+  PartnerApplication,
+  PartnerApplicationStatus,
+  PartnerApplicationStatusHistory,
+  MerchantOffer,
+  MerchantOfferType,
+  MerchantRedemption,
+  MerchantScanResult,
 } from '@ilc/shared';
 import realYoutubeData from '../../data/realYoutubeContent.json';
 import {
@@ -29,12 +42,14 @@ import {
   isGiftEligible,
   calculateGiftExpiry,
   sanitizeMemberForDirectory,
+  extractYouTubeVideoId,
 } from '@ilc/shared';
 
 interface DatabaseSchema {
   users: Array<UserProfile & { password_hash: string }>;
   membership_cards: MembershipCard[];
   videos: Video[];
+  catalogVersion?: number;
   categories: VideoCategory[];
   welcome_gifts: WelcomeGift[];
   member_gifts: MemberGift[];
@@ -44,6 +59,238 @@ interface DatabaseSchema {
   settings: Record<string, any>;
   audit_events: AuditEvent[];
   analytics_events: AnalyticsEvent[];
+  regions: LocationRegion[];
+  provinces: LocationProvince[];
+  cities: LocationCity[];
+  partner_applications: PartnerApplication[];
+  partner_application_status_history: PartnerApplicationStatusHistory[];
+  merchant_offers: MerchantOffer[];
+  merchant_redemptions: MerchantRedemption[];
+}
+
+function classifyYouTubeVideo(yt: any, idx: number): {
+  id: string;
+  categories: string[];
+  region_id: string;
+  province_id: string;
+  city_id: string;
+  tags: string[];
+  status: 'published' | 'draft';
+  is_featured: boolean;
+} {
+  const title = String(yt.title || '');
+  const t = title.toLowerCase();
+
+  // Classify into the 6 December MVP categories based on title
+  const categories: string[] = [];
+  if (
+    t.includes('festival') ||
+    t.includes('sinulog') ||
+    t.includes('dinagsa') ||
+    t.includes('foundation day') ||
+    t.includes('convention') ||
+    t.includes('pyromusical') ||
+    t.includes('bailes de luces')
+  ) {
+    categories.push('Events');
+  }
+  if (
+    t.includes('heritage') ||
+    t.includes('historical') ||
+    t.includes('capiztahan') ||
+    t.includes('bangsamoro')
+  ) {
+    categories.push('Culture & Heritage');
+  }
+  if (
+    t.includes('cruise') ||
+    t.includes('anthem of the seas') ||
+    t.includes('celebrity edge') ||
+    t.includes('skyscraper') ||
+    t.includes('rafael rosell')
+  ) {
+    categories.push('Lifestyle');
+  }
+  if (
+    t.includes('twin lakes') ||
+    t.includes('sandbar') ||
+    t.includes('apo island') ||
+    t.includes('don salvador') ||
+    t.includes('leon')
+  ) {
+    categories.push('Local Experiences');
+  }
+  if (
+    t.includes('albay') ||
+    t.includes('bicol') ||
+    t.includes('cruise') ||
+    t.includes('dining') ||
+    t.includes('food')
+  ) {
+    categories.push('Food');
+  }
+  if (
+    categories.length === 0 ||
+    t.includes('discover') ||
+    t.includes('visit') ||
+    t.includes('travel') ||
+    t.includes('municipality') ||
+    t.includes('province') ||
+    t.includes('city') ||
+    t.includes('love the philippines')
+  ) {
+    categories.push('Travel');
+  }
+
+  // Classify Philippine Region -> Province -> City based on title
+  let region_id = 'reg-nir-wv';
+  let province_id = 'prov-neg-occ';
+  let city_id = 'city-bacolod';
+
+  if (t.includes('albay') || t.includes('bicol')) {
+    region_id = 'reg-bicol';
+    province_id = 'prov-albay';
+    city_id = 'city-legazpi';
+  } else if (t.includes('iloilo') || t.includes('carles') || t.includes('leon')) {
+    region_id = 'reg-nir-wv';
+    province_id = 'prov-iloilo';
+    city_id = 'city-iloilo';
+  } else if (t.includes('negros oriental') || t.includes('manjuyod') || t.includes('sibulan') || t.includes('apo island') || t.includes('dauin')) {
+    region_id = 'reg-cv';
+    province_id = 'prov-neg-or';
+    city_id = 'city-dumaguete';
+  } else if (t.includes('bangsamoro')) {
+    region_id = 'reg-mindanao';
+    province_id = 'prov-davao-s';
+    city_id = 'city-davao';
+  } else if (t.includes('silay') || t.includes('heritage site')) {
+    region_id = 'reg-nir-wv';
+    province_id = 'prov-neg-occ';
+    city_id = 'city-silay';
+  } else if (t.includes('cruise') || t.includes('love the philippines') || t.includes('convention')) {
+    region_id = 'reg-ncr';
+    province_id = 'prov-ncr';
+    city_id = 'city-makati';
+  }
+
+  const tags = Array.from(new Set([
+    'Philippines',
+    ...categories,
+    ...(t.includes('bacolod') ? ['Bacolod'] : []),
+    ...(t.includes('negros') ? ['Negros'] : []),
+    ...(t.includes('iloilo') ? ['Iloilo'] : []),
+    ...(t.includes('albay') ? ['Albay'] : []),
+  ]));
+
+  // Keep vid-001 (featured) and vid-005 (draft) IDs stable for E2E tests
+  const id = idx === 0 ? 'vid-001' : idx === 4 ? 'vid-005' : `vid-yt-${yt.id}`;
+  const status: 'published' | 'draft' = idx === 4 ? 'draft' : 'published';
+  const is_featured = idx === 0;
+
+  return { id, categories, region_id, province_id, city_id, tags, status, is_featured };
+}
+
+function buildAllSeededYouTubeVideos(): Video[] {
+  const list = [...realYoutubeData.videos, ...realYoutubeData.shorts, ...realYoutubeData.streams]
+    .filter((item, index, all) => all.findIndex(other => other.id === item.id) === index);
+  return list.map((yt: any, idx: number) => {
+    const meta = classifyYouTubeVideo(yt, idx);
+    const extra = idx >= realYoutubeData.videos.length;
+    if (extra) {
+      meta.status = 'draft';
+      meta.tags.push(yt.isShort ? 'Short' : 'Stream');
+    }
+    const createdAt = new Date(Date.now() - (idx + 1) * 86400000).toISOString();
+    const cleanTitle = String(yt.title || `ILC Feature ${idx + 1}`).trim();
+    const slug = `${cleanTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60)}-${yt.id}`;
+    return {
+      id: meta.id,
+      title: cleanTitle,
+      slug,
+      description: `Official Island Living Channel feature: ${cleanTitle}. Categorized under ${meta.categories.join(', ')}.`,
+      media_path: yt.videoUrl || `https://www.youtube.com/watch?v=${yt.id}`,
+      youtube_url: yt.videoUrl || `https://www.youtube.com/watch?v=${yt.id}`,
+      youtube_video_id: yt.id,
+      thumbnail_path: yt.thumbnail || `https://i.ytimg.com/vi/${yt.id}/hqdefault.jpg`,
+      duration_seconds: null,
+      status: meta.status,
+      is_featured: meta.is_featured,
+      published_at: meta.status === 'published' ? createdAt : null,
+      created_by: 'usr-admin-001',
+      categories: meta.categories,
+      tags: meta.tags,
+      region_id: meta.region_id,
+      province_id: meta.province_id,
+      city_id: meta.city_id,
+      created_at: createdAt,
+      updated_at: createdAt,
+    };
+  });
+}
+
+function getDefaultMvpRegions(): LocationRegion[] {
+  const now = new Date().toISOString();
+  return [
+    { id: 'reg-ncr', name: 'Metro Manila (NCR)', slug: 'ncr', is_active: true, sort_order: 1, created_at: now, updated_at: now },
+    { id: 'reg-luzon-n', name: 'Northern Luzon & Cordillera', slug: 'northern-luzon', is_active: true, sort_order: 2, created_at: now, updated_at: now },
+    { id: 'reg-mimaropa', name: 'Palawan & MIMAROPA', slug: 'palawan-mimaropa', is_active: true, sort_order: 3, created_at: now, updated_at: now },
+    { id: 'reg-bicol', name: 'Bicol Region', slug: 'bicol', is_active: true, sort_order: 4, created_at: now, updated_at: now },
+    { id: 'reg-nir-wv', name: 'Western Visayas & Negros Island Region', slug: 'negros-western-visayas', is_active: true, sort_order: 5, created_at: now, updated_at: now },
+    { id: 'reg-cv', name: 'Central Visayas', slug: 'central-visayas', is_active: true, sort_order: 6, created_at: now, updated_at: now },
+    { id: 'reg-mindanao', name: 'Mindanao (Davao & Siargao)', slug: 'mindanao', is_active: true, sort_order: 7, created_at: now, updated_at: now },
+  ];
+}
+
+function getDefaultMvpProvinces(): LocationProvince[] {
+  const now = new Date().toISOString();
+  return [
+    { id: 'prov-ncr', region_id: 'reg-ncr', name: 'Metro Manila', slug: 'metro-manila', is_active: true, sort_order: 1, created_at: now, updated_at: now },
+    { id: 'prov-batanes', region_id: 'reg-luzon-n', name: 'Batanes', slug: 'batanes', is_active: true, sort_order: 2, created_at: now, updated_at: now },
+    { id: 'prov-benguet', region_id: 'reg-luzon-n', name: 'Benguet', slug: 'benguet', is_active: true, sort_order: 3, created_at: now, updated_at: now },
+    { id: 'prov-palawan', region_id: 'reg-mimaropa', name: 'Palawan', slug: 'palawan', is_active: true, sort_order: 4, created_at: now, updated_at: now },
+    { id: 'prov-albay', region_id: 'reg-bicol', name: 'Albay', slug: 'albay', is_active: true, sort_order: 5, created_at: now, updated_at: now },
+    { id: 'prov-neg-occ', region_id: 'reg-nir-wv', name: 'Negros Occidental', slug: 'negros-occidental', is_active: true, sort_order: 6, created_at: now, updated_at: now },
+    { id: 'prov-aklan', region_id: 'reg-nir-wv', name: 'Aklan', slug: 'aklan', is_active: true, sort_order: 7, created_at: now, updated_at: now },
+    { id: 'prov-iloilo', region_id: 'reg-nir-wv', name: 'Iloilo', slug: 'iloilo', is_active: true, sort_order: 8, created_at: now, updated_at: now },
+    { id: 'prov-cebu', region_id: 'reg-cv', name: 'Cebu', slug: 'cebu', is_active: true, sort_order: 9, created_at: now, updated_at: now },
+    { id: 'prov-bohol', region_id: 'reg-cv', name: 'Bohol', slug: 'bohol', is_active: true, sort_order: 10, created_at: now, updated_at: now },
+    { id: 'prov-neg-or', region_id: 'reg-cv', name: 'Negros Oriental', slug: 'negros-oriental', is_active: true, sort_order: 11, created_at: now, updated_at: now },
+    { id: 'prov-surigao-n', region_id: 'reg-mindanao', name: 'Surigao del Norte', slug: 'surigao-del-norte', is_active: true, sort_order: 12, created_at: now, updated_at: now },
+    { id: 'prov-davao-s', region_id: 'reg-mindanao', name: 'Davao del Sur', slug: 'davao-del-sur', is_active: true, sort_order: 13, created_at: now, updated_at: now },
+  ];
+}
+
+function getDefaultMvpCities(): LocationCity[] {
+  const now = new Date().toISOString();
+  return [
+    { id: 'city-makati', province_id: 'prov-ncr', region_id: 'reg-ncr', name: 'Makati / BGC', slug: 'makati-bgc', is_active: true, sort_order: 1, created_at: now, updated_at: now },
+    { id: 'city-basco', province_id: 'prov-batanes', region_id: 'reg-luzon-n', name: 'Basco', slug: 'basco', is_active: true, sort_order: 2, created_at: now, updated_at: now },
+    { id: 'city-baguio', province_id: 'prov-benguet', region_id: 'reg-luzon-n', name: 'Baguio City', slug: 'baguio-city', is_active: true, sort_order: 3, created_at: now, updated_at: now },
+    { id: 'city-elnido', province_id: 'prov-palawan', region_id: 'reg-mimaropa', name: 'El Nido', slug: 'el-nido', is_active: true, sort_order: 4, created_at: now, updated_at: now },
+    { id: 'city-coron', province_id: 'prov-palawan', region_id: 'reg-mimaropa', name: 'Coron', slug: 'coron', is_active: true, sort_order: 5, created_at: now, updated_at: now },
+    { id: 'city-legazpi', province_id: 'prov-albay', region_id: 'reg-bicol', name: 'Legazpi City', slug: 'legazpi-city', is_active: true, sort_order: 6, created_at: now, updated_at: now },
+    { id: 'city-boracay', province_id: 'prov-aklan', region_id: 'reg-nir-wv', name: 'Boracay (Malay)', slug: 'boracay', is_active: true, sort_order: 7, created_at: now, updated_at: now },
+    { id: 'city-bacolod', province_id: 'prov-neg-occ', region_id: 'reg-nir-wv', name: 'Bacolod City', slug: 'bacolod-city', is_active: true, sort_order: 8, created_at: now, updated_at: now },
+    { id: 'city-silay', province_id: 'prov-neg-occ', region_id: 'reg-nir-wv', name: 'Silay City', slug: 'silay-city', is_active: true, sort_order: 9, created_at: now, updated_at: now },
+    { id: 'city-sipalay', province_id: 'prov-neg-occ', region_id: 'reg-nir-wv', name: 'Sipalay City', slug: 'sipalay-city', is_active: true, sort_order: 10, created_at: now, updated_at: now },
+    { id: 'city-iloilo', province_id: 'prov-iloilo', region_id: 'reg-nir-wv', name: 'Iloilo City', slug: 'iloilo-city', is_active: true, sort_order: 11, created_at: now, updated_at: now },
+    { id: 'city-cebu', province_id: 'prov-cebu', region_id: 'reg-cv', name: 'Cebu City', slug: 'cebu-city', is_active: true, sort_order: 12, created_at: now, updated_at: now },
+    { id: 'city-panglao', province_id: 'prov-bohol', region_id: 'reg-cv', name: 'Panglao', slug: 'panglao', is_active: true, sort_order: 13, created_at: now, updated_at: now },
+    { id: 'city-dumaguete', province_id: 'prov-neg-or', region_id: 'reg-cv', name: 'Dumaguete City', slug: 'dumaguete-city', is_active: true, sort_order: 14, created_at: now, updated_at: now },
+    { id: 'city-siargao', province_id: 'prov-surigao-n', region_id: 'reg-mindanao', name: 'Siargao (General Luna)', slug: 'siargao', is_active: true, sort_order: 15, created_at: now, updated_at: now },
+    { id: 'city-davao', province_id: 'prov-davao-s', region_id: 'reg-mindanao', name: 'Davao City', slug: 'davao-city', is_active: true, sort_order: 16, created_at: now, updated_at: now },
+  ];
+}
+
+function getDefaultMvpCategories(): VideoCategory[] {
+  return [
+    { id: 'c-mvp-1', name: 'Travel', slug: 'travel', description: 'Coastal escapes, island routes, and travel features', is_visible: true, sort_order: 1 },
+    { id: 'c-mvp-2', name: 'Food', slug: 'food', description: 'Local dining, heritage delicacies, and culinary trails', is_visible: true, sort_order: 2 },
+    { id: 'c-mvp-3', name: 'Lifestyle', slug: 'lifestyle', description: 'Island living, design, wellness, and hospitality', is_visible: true, sort_order: 3 },
+    { id: 'c-mvp-4', name: 'Culture & Heritage', slug: 'culture-heritage', description: 'Ancestral homes, local crafts, and traditions', is_visible: true, sort_order: 4 },
+    { id: 'c-mvp-5', name: 'Events', slug: 'events', description: 'Festivals, cultural gatherings, and live coverage', is_visible: true, sort_order: 5 },
+    { id: 'c-mvp-6', name: 'Local Experiences', slug: 'local-experiences', description: 'Guided tours, artisan workshops, and community spots', is_visible: true, sort_order: 6 },
+  ];
 }
 
 const DB_DIR = path.join(process.cwd(), 'data');
@@ -72,8 +319,21 @@ function getInitialData(): DatabaseSchema {
         avatar_url: null,
         account_status: 'active',
         role: 'member',
+        points_balance: 120,
         created_at: new Date(Date.now() - 5 * 86400000).toISOString(),
         updated_at: new Date(Date.now() - 5 * 86400000).toISOString(),
+      },
+      {
+        id: 'usr-merchant-001',
+        email: 'merchant@islandlivingchannel.tv',
+        password_hash: 'merchant123',
+        display_name: 'Bob’s Cafe & Sea Breeze Grill',
+        avatar_url: null,
+        account_status: 'active',
+        role: 'merchant',
+        merchant_name: 'Bob’s Cafe & Sea Breeze Grill',
+        created_at: new Date(Date.now() - 10 * 86400000).toISOString(),
+        updated_at: new Date(Date.now() - 10 * 86400000).toISOString(),
       },
     ],
     membership_cards: [
@@ -85,106 +345,9 @@ function getInitialData(): DatabaseSchema {
         created_at: new Date(Date.now() - 5 * 86400000).toISOString(),
       },
     ],
-    categories: [
-      { id: 'c1', name: 'Islands & Beaches', slug: 'islands-beaches', description: 'Beaches and coastal escapes' },
-      { id: 'c2', name: 'Food & Dining', slug: 'food-dining', description: 'Island delicacies and fresh seafood' },
-      { id: 'c3', name: 'Resorts & Stays', slug: 'resorts-stays', description: 'Eco-luxury villas and stays' },
-      { id: 'c4', name: 'Culture & Festivals', slug: 'culture-festivals', description: 'Local fiestas and traditions' },
-      { id: 'c5', name: 'Adventure & Diving', slug: 'adventure-diving', description: 'Surfing, reefs, and hikes' },
-      { id: 'c6', name: 'Wellness & Nature', slug: 'wellness-nature', description: 'Restorative island sanctuaries' },
-    ],
-    videos: [
-      {
-        id: 'vid-001',
-        title: 'Edge of the North: Whispers of the Ivatan',
-        slug: 'edge-of-the-north-whispers-of-the-ivatan',
-        description:
-          'Journey into the Pacific winds where typhoon-defying stone villages celebrate ancient coastal heritage.',
-        media_path: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-        thumbnail_path: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop',
-        duration_seconds: 2300,
-        status: 'published',
-        is_featured: true,
-        published_at: new Date(Date.now() - 2 * 86400000).toISOString(),
-        created_by: 'usr-admin-001',
-        categories: ['Culture & Festivals', 'Islands & Beaches'],
-        tags: ['Batanes', 'Heritage', 'Coastal'],
-        created_at: new Date(Date.now() - 3 * 86400000).toISOString(),
-        updated_at: new Date(Date.now() - 2 * 86400000).toISOString(),
-      },
-      {
-        id: 'vid-002',
-        title: 'Archipelago Whispers: Apo Reef',
-        slug: 'archipelago-whispers-apo-reef',
-        description:
-          'The second largest contiguous coral reef system in the world, teeming with pelagic life and crystal drop-offs.',
-        media_path: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ElephantsDream.mp4',
-        thumbnail_path: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?q=80&w=1200&auto=format&fit=crop',
-        duration_seconds: 1125,
-        status: 'published',
-        is_featured: false,
-        published_at: new Date(Date.now() - 2 * 86400000).toISOString(),
-        created_by: 'usr-admin-001',
-        categories: ['Nature Doc', 'Adventure & Diving'],
-        tags: ['Apo Reef', 'Diving', 'Marine'],
-        created_at: new Date(Date.now() - 2 * 86400000).toISOString(),
-        updated_at: new Date(Date.now() - 1 * 86400000).toISOString(),
-      },
-      {
-        id: 'vid-003',
-        title: 'Ghost Fleets of Sangat Island',
-        slug: 'ghost-fleets-of-sangat-island',
-        description:
-          'Exploring WWII maritime wrecks in Coron Bay and the thriving coral gardens that reclaimed them.',
-        media_path: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4',
-        thumbnail_path: 'https://images.unsplash.com/photo-1544551763-46a013bb70d5?q=80&w=1200&auto=format&fit=crop',
-        duration_seconds: 480,
-        status: 'published',
-        is_featured: false,
-        published_at: new Date(Date.now() - 4 * 86400000).toISOString(),
-        created_by: 'usr-admin-001',
-        categories: ['Food & Dining'],
-        tags: ['Cebu', 'Culinary', 'Seafood'],
-        created_at: new Date(Date.now() - 5 * 86400000).toISOString(),
-        updated_at: new Date(Date.now() - 4 * 86400000).toISOString(),
-      },
-      {
-        id: 'vid-004',
-        title: 'Batanes: Winds of the Northern Isles',
-        slug: 'batanes-winds-northern-isles',
-        description:
-          'Journey across the breathtaking rolling hills of Marlboro, traditional Ivatan stone houses, and the towering lighthouses of Basco.',
-        media_path: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerEscapes.mp4',
-        thumbnail_path: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=1200&auto=format&fit=crop',
-        duration_seconds: 542,
-        status: 'published',
-        is_featured: false,
-        published_at: new Date(Date.now() - 6 * 86400000).toISOString(),
-        created_by: 'usr-admin-001',
-        categories: ['Culture & Festivals'],
-        tags: ['Batanes', 'Ivatan', 'Scenery'],
-        created_at: new Date(Date.now() - 7 * 86400000).toISOString(),
-        updated_at: new Date(Date.now() - 6 * 86400000).toISOString(),
-      },
-      {
-        id: 'vid-005',
-        title: 'Bohol: Beyond the Chocolate Hills (Draft)',
-        slug: 'bohol-beyond-chocolate-hills-draft',
-        description:
-          'Editorial preview covering Panglao dive spots, the Loboc river cruise, and tarsier sanctuary conservation.',
-        media_path: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerFun.mp4',
-        thumbnail_path: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?q=80&w=1200&auto=format&fit=crop',
-        duration_seconds: 360,
-        status: 'draft',
-        is_featured: false,
-        published_at: null,
-        created_by: 'usr-admin-001',
-        categories: ['Wellness & Nature'],
-        tags: ['Bohol', 'Nature'],
-        created_at: new Date(Date.now() - 100000).toISOString(),
-        updated_at: new Date(Date.now() - 100000).toISOString(),
-      },
-    ],
+    categories: getDefaultMvpCategories(),
+    catalogVersion: 1,
+    videos: buildAllSeededYouTubeVideos(),
     welcome_gifts: [
       {
         id: 'gift-001',
@@ -344,14 +507,72 @@ function getInitialData(): DatabaseSchema {
       },
     ],
     analytics_events: [],
+    regions: getDefaultMvpRegions(),
+    provinces: getDefaultMvpProvinces(),
+    cities: getDefaultMvpCities(),
+    partner_applications: [],
+    partner_application_status_history: [],
+    merchant_offers: [
+      {
+        id: 'offer-001',
+        merchant_user_id: 'usr-merchant-001',
+        merchant_name: 'Bob’s Cafe & Sea Breeze Grill',
+        title: '10% OFF Signature Pastries & Iced Coffee',
+        description: 'Present your ILC Obsidian Pass QR code at checkout to enjoy 10% off your cafe bill and earn ILC reward points.',
+        discount_label: '10% OFF',
+        offer_type: 'discount',
+        points_awarded: 25,
+        city: 'Bacolod City',
+        is_active: true,
+        created_at: new Date(Date.now() - 5 * 86400000).toISOString(),
+        updated_at: new Date(Date.now() - 5 * 86400000).toISOString(),
+      },
+      {
+        id: 'offer-002',
+        merchant_user_id: 'usr-merchant-001',
+        merchant_name: 'Bob’s Cafe & Sea Breeze Grill',
+        title: 'Free Welcome Calamansi Cooler Voucher',
+        description: 'Complimentary island cooler with any main seafood platter for registered ILC members.',
+        discount_label: 'FREE DRINK',
+        offer_type: 'voucher',
+        points_awarded: 15,
+        city: 'Bacolod City',
+        is_active: true,
+        created_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+        updated_at: new Date(Date.now() - 3 * 86400000).toISOString(),
+      },
+    ],
+    merchant_redemptions: [],
   };
 }
 
+const requestState = new AsyncLocalStorage<{ data: DatabaseSchema; dirty: boolean }>();
+
 class DatabaseManager {
-  private data: DatabaseSchema;
+  private snapshot: DatabaseSchema;
+  private revision: number;
 
   constructor() {
-    this.data = this.loadData();
+    if (process.env.VERCEL) {
+      this.snapshot = getInitialData();
+      this.revision = 0;
+      return;
+    }
+    this.snapshot = this.loadData();
+    this.revision = fs.statSync(DB_FILE).mtimeMs;
+  }
+
+  // Next can load separate route modules. A stale analytics write must not undo an editorial change.
+  private get data(): DatabaseSchema {
+    const state = requestState.getStore();
+    if (state) return state.data;
+    if (process.env.VERCEL) throw new Error('Missing request storage');
+    const revision = fs.statSync(DB_FILE).mtimeMs;
+    if (revision !== this.revision) {
+      this.snapshot = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+      this.revision = revision;
+    }
+    return this.snapshot;
   }
 
   private loadData(): DatabaseSchema {
@@ -361,10 +582,86 @@ class DatabaseManager {
       }
       if (fs.existsSync(DB_FILE)) {
         const fileContent = fs.readFileSync(DB_FILE, 'utf-8');
-        return JSON.parse(fileContent);
+        const parsed = JSON.parse(fileContent) as Partial<DatabaseSchema>;
+        let changed = false;
+
+        // Migrate absent collections once. Empty collections are valid editorial decisions.
+        for (const key of ['regions', 'provinces', 'cities', 'videos', 'categories'] as const) {
+          if (!Array.isArray(parsed[key])) {
+            Object.assign(parsed, { [key]: getInitialData()[key] });
+            changed = true;
+          }
+        }
+        // Import the remaining source catalog once. Editorial deletions must survive restarts.
+        if (!parsed.catalogVersion && parsed.videos) {
+          const ids = new Set(parsed.videos.map(v => v.id));
+          const seen = new Set<string>();
+          for (const video of parsed.videos) {
+            const oldId = video.id;
+            if (seen.has(oldId)) {
+              const base = video.youtube_video_id ? 'vid-yt-' + video.youtube_video_id : oldId;
+              let unique = base;
+              for (let i = 2; ids.has(unique); i++) unique = base + '-' + i;
+              video.id = unique;
+              ids.add(unique);
+              for (const event of parsed.analytics_events || []) {
+                const props = event.event_properties;
+                if (props?.video_id === oldId && props.video_title === video.title) props.video_id = unique;
+              }
+            }
+            seen.add(video.id);
+          }
+          const imported = new Set(parsed.videos.map(v => v.youtube_video_id || extractYouTubeVideoId(v.youtube_url || v.media_path)));
+          for (const video of buildAllSeededYouTubeVideos().slice(realYoutubeData.videos.length)) {
+            if (video.youtube_video_id && !imported.has(video.youtube_video_id) && !ids.has(video.id)) {
+              parsed.videos.push(video);
+            }
+          }
+          parsed.catalogVersion = 1;
+          changed = true;
+        }
+        if (!Array.isArray(parsed.partner_applications)) {
+          parsed.partner_applications = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.partner_application_status_history)) {
+          parsed.partner_application_status_history = [];
+          changed = true;
+        }
+        if (!Array.isArray(parsed.merchant_offers)) {
+          parsed.merchant_offers = getInitialData().merchant_offers;
+          changed = true;
+        }
+        if (!Array.isArray(parsed.merchant_redemptions)) {
+          parsed.merchant_redemptions = [];
+          changed = true;
+        }
+        // Ensure seeded merchant account exists
+        if (Array.isArray(parsed.users) && !parsed.users.some((u) => u.email === 'merchant@islandlivingchannel.tv')) {
+          const seededMerchant = getInitialData().users.find((u) => u.email === 'merchant@islandlivingchannel.tv');
+          if (seededMerchant) {
+            parsed.users.push(seededMerchant);
+            changed = true;
+          }
+        }
+        for (const cat of parsed.categories || []) {
+          if (cat.is_visible === undefined) {
+            cat.is_visible = true;
+            changed = true;
+          }
+          if (cat.sort_order === undefined) {
+            cat.sort_order = 10;
+            changed = true;
+          }
+        }
+
+        if (changed) {
+          this.saveData(parsed as DatabaseSchema);
+        }
+        return parsed as DatabaseSchema;
       }
     } catch (e) {
-      console.warn('Could not read existing database, initializing fresh data', e);
+      throw e;
     }
     const initial = getInitialData();
     this.saveData(initial);
@@ -372,13 +669,21 @@ class DatabaseManager {
   }
 
   private saveData(data: DatabaseSchema): void {
+    const state = requestState.getStore();
+    if (state) {
+      state.data = data;
+      state.dirty = true;
+      return;
+    }
+    if (process.env.VERCEL) throw new Error('Missing request storage');
     try {
       if (!fs.existsSync(DB_DIR)) {
         fs.mkdirSync(DB_DIR, { recursive: true });
       }
       fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2), 'utf-8');
+      this.revision = fs.statSync(DB_FILE).mtimeMs;
     } catch (e) {
-      console.error('Error saving database:', e);
+      throw e;
     }
   }
 
@@ -423,7 +728,7 @@ class DatabaseManager {
     this.data.membership_cards.push(newCard);
 
     // Auto-issue active welcome gifts for new members
-    this.issueNewMemberGifts(userId, now);
+    if (role === 'member') this.issueNewMemberGifts(userId, now);
 
     if (role === 'member') {
       this.trackAnalytics(
@@ -442,8 +747,8 @@ class DatabaseManager {
   }
 
   // --- WELCOME & MEMBER GIFTS ---
-  private issueNewMemberGifts(userId: string, memberCreatedAt: string) {
-    const eligibleGifts = this.data.welcome_gifts.filter((g) => isGiftEligible(g, memberCreatedAt));
+  private issueNewMemberGifts(userId: string, memberCreatedAt: string, onlyId?: string) {
+    const eligibleGifts = this.data.welcome_gifts.filter(g => (!onlyId || g.id === onlyId) && isGiftEligible(g, memberCreatedAt));
     for (const gift of eligibleGifts) {
       // Check if already issued
       const alreadyIssued = this.data.member_gifts.some((mg) => mg.user_id === userId && mg.gift_id === gift.id);
@@ -470,9 +775,22 @@ class DatabaseManager {
     }
   }
 
+  claimWelcomeGift(giftId: string, userId: string): MemberGift {
+    const member = this.findUserById(userId);
+    const gift = this.data.welcome_gifts.find(g => g.id === giftId);
+    if (member?.role !== 'member' || member.account_status !== 'active' || !gift ||
+        !isGiftEligible(gift, member.created_at)) throw new Error('This gift is unavailable for your account.');
+    this.issueNewMemberGifts(userId, member.created_at, giftId);
+    const issued = this.getMemberGifts(userId).find(item => item.gift_id === giftId);
+    if (!issued || issued.status !== 'active' || Date.parse(issued.expires_at) <= Date.now()) {
+      throw new Error('This gift has already been used or has expired.');
+    }
+    return issued;
+  }
+
   getWelcomeGifts(activeOnly = false): WelcomeGift[] {
     if (activeOnly) {
-      return this.data.welcome_gifts.filter((g) => g.is_active);
+      return this.data.welcome_gifts.filter(g => isGiftEligible(g, g.starts_at));
     }
     return this.data.welcome_gifts;
   }
@@ -524,7 +842,9 @@ class DatabaseManager {
 
   redeemMemberGift(memberGiftId: string, actorId: string): MemberGift {
     const mg = this.data.member_gifts.find((item) => item.id === memberGiftId);
-    if (!mg) throw new Error('Member gift not found');
+    if (!mg || mg.user_id !== actorId) throw new Error('Member gift not found');
+    if (!this.data.welcome_gifts.some(g => g.id === mg.gift_id && g.is_active)) throw new Error('This gift is paused.');
+    if (Date.parse(mg.expires_at) <= Date.now()) throw new Error('This gift has expired.');
     if (mg.status !== 'active') throw new Error(`Gift is already ${mg.status}`);
 
     const now = new Date().toISOString();
@@ -549,13 +869,42 @@ class DatabaseManager {
   }
 
   // --- VIDEOS & CATEGORIES ---
+  private enrichVideo(v: Video): Video {
+    const region = v.region_id ? this.data.regions.find((r) => r.id === v.region_id) : null;
+    const province = v.province_id ? this.data.provinces.find((p) => p.id === v.province_id) : null;
+    const city = v.city_id ? this.data.cities.find((c) => c.id === v.city_id) : null;
+    const ytId = v.youtube_video_id || extractYouTubeVideoId(v.youtube_url) || extractYouTubeVideoId(v.media_path);
+    return {
+      ...v,
+      youtube_video_id: ytId || null,
+      region_name: region?.name || v.region_name || null,
+      province_name: province?.name || v.province_name || null,
+      city_name: city?.name || v.city_name || null,
+    };
+  }
+
   getVideos(options?: {
+    publicFeed?: boolean;
     status?: Video['status'] | 'all';
     category?: string;
     search?: string;
     isFeatured?: boolean;
+    regionId?: string;
+    provinceId?: string;
+    cityId?: string;
   }): Video[] {
     let result = [...this.data.videos];
+    if (options?.publicFeed) {
+      const places = this.getLocationHierarchy(true);
+      const topics = new Set(this.getCategories(true).map(c => c.name));
+      const hidden = new Set(this.getCategories().filter(c => !topics.has(c.name)).map(c => c.name.toLowerCase()));
+      result = result.filter(v => v.status === 'published' &&
+        (!v.region_id || places.regions.some(r => r.id === v.region_id)) &&
+        (!v.province_id || places.provinces.some(p => p.id === v.province_id)) &&
+        (!v.city_id || places.cities.some(c => c.id === v.city_id))
+      ).map(v => ({ ...v, categories: v.categories.filter(name => topics.has(name)),
+        tags: v.tags.filter(tag => !hidden.has(tag.toLowerCase())) }));
+    }
 
     if (options?.status && options.status !== 'all') {
       result = result.filter((v) => v.status === options.status);
@@ -572,6 +921,16 @@ class DatabaseManager {
       result = result.filter((v) => v.is_featured === options.isFeatured);
     }
 
+    if (options?.regionId) {
+      result = result.filter((v) => v.region_id === options.regionId);
+    }
+    if (options?.provinceId) {
+      result = result.filter((v) => v.province_id === options.provinceId);
+    }
+    if (options?.cityId) {
+      result = result.filter((v) => v.city_id === options.cityId);
+    }
+
     if (options?.search) {
       const q = options.search.toLowerCase();
       result = result.filter(
@@ -583,17 +942,25 @@ class DatabaseManager {
     }
 
     // Sort newest first
-    return result.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+    return result
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+      .map((v) => this.enrichVideo(v));
   }
 
   getVideoById(id: string): Video | null {
-    return this.data.videos.find((v) => v.id === id) || null;
+    const found = this.data.videos.find((v) => v.id === id);
+    return found ? this.enrichVideo(found) : null;
   }
 
   createVideo(videoData: Omit<Video, 'id' | 'created_at' | 'updated_at'>, actorId: string): Video {
     const now = new Date().toISOString();
+    const ytId =
+      videoData.youtube_video_id ||
+      extractYouTubeVideoId(videoData.youtube_url) ||
+      extractYouTubeVideoId(videoData.media_path);
     const newVideo: Video = {
       ...videoData,
+      youtube_video_id: ytId || null,
       id: `vid-${Date.now()}`,
       created_by: actorId,
       published_at: videoData.status === 'published' ? now : null,
@@ -606,7 +973,7 @@ class DatabaseManager {
       status: newVideo.status,
     });
     this.saveData(this.data);
-    return newVideo;
+    return this.enrichVideo(newVideo);
   }
 
   updateVideo(id: string, updates: Partial<Video>, actorId: string): Video {
@@ -632,7 +999,7 @@ class DatabaseManager {
     this.data.videos[index] = updated;
     this.logAuditEvent(actorId, undefined, 'update_video', 'video', id, updates);
     this.saveData(this.data);
-    return updated;
+    return this.enrichVideo(updated);
   }
 
   deleteVideo(id: string, actorId: string): void {
@@ -643,8 +1010,546 @@ class DatabaseManager {
     this.saveData(this.data);
   }
 
-  getCategories(): VideoCategory[] {
-    return this.data.categories;
+  getCategories(visibleOnly = false): VideoCategory[] {
+    let list = [...this.data.categories];
+    if (visibleOnly) {
+      list = list.filter((c) => c.is_visible !== false);
+    }
+    return list.sort((a, b) => (a.sort_order ?? 99) - (b.sort_order ?? 99));
+  }
+
+  createCategory(
+    data: { name: string; app_label?: string; description?: string; is_visible?: boolean; sort_order?: number },
+    actorId: string
+  ): VideoCategory {
+    const slug = data.name
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    if (this.data.categories.some((c) => c.slug === slug || c.name.toLowerCase() === data.name.trim().toLowerCase())) {
+      throw new Error('Category already exists');
+    }
+    const newCat: VideoCategory = {
+      id: `cat-${Date.now()}`,
+      name: data.name.trim(),
+      app_label: data.app_label,
+      slug,
+      description: data.description?.trim() || undefined,
+      is_visible: data.is_visible !== undefined ? !!data.is_visible : true,
+      sort_order: data.sort_order ?? this.data.categories.length + 1,
+    };
+    this.data.categories.push(newCat);
+    this.logAuditEvent(actorId, undefined, 'create_category', 'video_category', newCat.id, { name: newCat.name });
+    this.saveData(this.data);
+    return newCat;
+  }
+
+  updateCategory(
+    id: string,
+    updates: Partial<Pick<VideoCategory, 'name' | 'app_label' | 'description' | 'is_visible' | 'sort_order'>>,
+    actorId: string
+  ): VideoCategory {
+    const idx = this.data.categories.findIndex((c) => c.id === id);
+    if (idx === -1) throw new Error('Category not found');
+    const current = this.data.categories[idx];
+    const nextName = updates.name ? updates.name.trim() : current.name;
+    const nextSlug = updates.name
+      ? nextName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '')
+      : current.slug;
+
+    const updated: VideoCategory = {
+      ...current,
+      ...updates,
+      name: nextName,
+      slug: nextSlug,
+    };
+    if (this.data.categories.some(c => c.id !== id && c.slug === nextSlug)) throw new Error('Category already exists');
+    if (current.name !== nextName) {
+      for (const video of this.data.videos) {
+        video.categories = video.categories.map(name => name === current.name ? nextName : name);
+        video.tags = video.tags.map(tag => tag === current.name ? nextName : tag);
+      }
+    }
+    this.data.categories[idx] = updated;
+    this.logAuditEvent(actorId, undefined, 'update_category', 'video_category', id, updates);
+    this.saveData(this.data);
+    return updated;
+  }
+
+  // --- HIERARCHICAL LOCATIONS (REGION -> PROVINCE -> CITY) ---
+  getLocationHierarchy(activeOnly = true): LocationHierarchyResponse {
+    const regions = (activeOnly ? this.data.regions.filter((r) => r.is_active) : [...this.data.regions]).sort(
+      (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)
+    );
+    const provinces = (activeOnly ? this.data.provinces.filter((p) => p.is_active && regions.some(r => r.id === p.region_id)) : [...this.data.provinces]).sort(
+      (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)
+    );
+    const cities = (activeOnly ? this.data.cities.filter((c) => c.is_active && provinces.some(p => p.id === c.province_id)) : [...this.data.cities]).sort(
+      (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name)
+    );
+    return { regions, provinces, cities };
+  }
+
+  validateLocationChain(regionId: string, provinceId: string, cityId: string): {
+    region: LocationRegion;
+    province: LocationProvince;
+    city: LocationCity;
+  } {
+    const region = this.data.regions.find((r) => r.id === regionId);
+    if (!region) throw new Error('Invalid region selected');
+    const province = this.data.provinces.find((p) => p.id === provinceId);
+    if (!province || province.region_id !== region.id) {
+      throw new Error('Selected province does not belong to the selected region');
+    }
+    const city = this.data.cities.find((c) => c.id === cityId);
+    if (!city || city.province_id !== province.id || city.region_id !== region.id) {
+      throw new Error('Selected city does not belong to the selected province and region');
+    }
+    return { region, province, city };
+  }
+
+  createRegion(name: string, actorId: string): LocationRegion {
+    const clean = name.trim();
+    const slug = clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    if (this.data.regions.some((r) => r.slug === slug)) throw new Error('Region already exists');
+    const now = new Date().toISOString();
+    const reg: LocationRegion = {
+      id: `reg-${Date.now()}`,
+      name: clean,
+      slug,
+      is_active: actorId !== 'partner_application',
+      sort_order: this.data.regions.length + 1,
+      created_at: now,
+      updated_at: now,
+    };
+    this.data.regions.push(reg);
+    this.logAuditEvent(actorId, undefined, 'create_region', 'region', reg.id, { name: reg.name });
+    this.saveData(this.data);
+    return reg;
+  }
+
+  createProvince(name: string, regionId: string, actorId: string): LocationProvince {
+    const region = this.data.regions.find((r) => r.id === regionId);
+    if (!region) throw new Error('Parent region not found');
+    const clean = name.trim();
+    const slug = `${region.slug}-${clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;
+    if (this.data.provinces.some((p) => p.region_id === regionId && p.name.toLowerCase() === clean.toLowerCase())) {
+      throw new Error('Province already exists in this region');
+    }
+    const now = new Date().toISOString();
+    const prov: LocationProvince = {
+      id: `prov-${Date.now()}`,
+      region_id: regionId,
+      name: clean,
+      slug,
+      is_active: actorId !== 'partner_application',
+      sort_order: this.data.provinces.length + 1,
+      created_at: now,
+      updated_at: now,
+    };
+    this.data.provinces.push(prov);
+    this.logAuditEvent(actorId, undefined, 'create_province', 'province', prov.id, { name: prov.name, regionId });
+    this.saveData(this.data);
+    return prov;
+  }
+
+  createCity(name: string, provinceId: string, actorId: string): LocationCity {
+    const province = this.data.provinces.find((p) => p.id === provinceId);
+    if (!province) throw new Error('Parent province not found');
+    const clean = name.trim();
+    const slug = `${province.slug}-${clean.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;
+    if (this.data.cities.some((c) => c.province_id === provinceId && c.name.toLowerCase() === clean.toLowerCase())) {
+      throw new Error('City already exists in this province');
+    }
+    const now = new Date().toISOString();
+    const city: LocationCity = {
+      id: `city-${Date.now()}`,
+      province_id: provinceId,
+      region_id: province.region_id,
+      name: clean,
+      slug,
+      is_active: actorId !== 'partner_application',
+      sort_order: this.data.cities.length + 1,
+      created_at: now,
+      updated_at: now,
+    };
+    this.data.cities.push(city);
+    this.logAuditEvent(actorId, undefined, 'create_city', 'city', city.id, { name: city.name, provinceId });
+    this.saveData(this.data);
+    return city;
+  }
+
+  renameLocation(type: 'region' | 'province' | 'city', id: string, input: string, actorId: string) {
+    const name = input.trim();
+    if (name.length < 2 || name.length > 120) throw new Error('Use a location name between 2 and 120 characters.');
+    const list = type === 'region' ? this.data.regions : type === 'province' ? this.data.provinces : this.data.cities;
+    const item = list.find(x => x.id === id);
+    if (!item) throw new Error('Location not found');
+    const parent = (x: LocationRegion | LocationProvince | LocationCity) =>
+      'province_id' in x ? x.province_id : 'region_id' in x ? x.region_id : '';
+    if (list.some(other => other.id !== id && parent(other) === parent(item) && other.name.toLowerCase() === name.toLowerCase())) {
+      throw new Error('This name is already in use in this area.');
+    }
+    if (type === 'city') {
+      for (const offer of this.data.merchant_offers) {
+        if (offer.city.trim().toLowerCase() === item.name.toLowerCase()) offer.city = name;
+      }
+    }
+    item.name = name;
+    item.updated_at = new Date().toISOString();
+    for (const application of this.data.partner_applications) {
+      if (application[`${type}_id`] === id) application[`${type}_name`] = name;
+    }
+    this.logAuditEvent(actorId, undefined, 'rename_location', type, id, {name});
+    this.saveData(this.data);
+    return item;
+  }
+
+  toggleLocationActive(type: 'region' | 'province' | 'city', id: string, isActive: boolean, actorId: string) {
+    const list =
+      type === 'region' ? this.data.regions : type === 'province' ? this.data.provinces : this.data.cities;
+    const item = list.find((x) => x.id === id);
+    if (!item) throw new Error(`${type} not found`);
+    item.is_active = isActive;
+    item.updated_at = new Date().toISOString();
+    this.logAuditEvent(actorId, undefined, `toggle_${type}_active`, type, id, { is_active: isActive });
+    this.saveData(this.data);
+    return item;
+  }
+
+  // --- PARTNER APPLICATIONS WORKFLOW ---
+  private resolveOrCreateLocationChain(data: {
+    region_id?: string;
+    province_id?: string;
+    city_id?: string;
+    region_name?: string;
+    province_name?: string;
+    city_name?: string;
+  }): { region: LocationRegion; province: LocationProvince; city: LocationCity } {
+    if (data.region_id && data.province_id && data.city_id && data.region_id !== 'other' && data.province_id !== 'other' && data.city_id !== 'other') {
+      return this.validateLocationChain(data.region_id, data.province_id, data.city_id);
+    }
+
+    // Resolve or create region
+    let region: LocationRegion | undefined = data.region_id && data.region_id !== 'other'
+      ? this.data.regions.find((r) => r.id === data.region_id)
+      : undefined;
+    if (!region && data.region_name) {
+      const clean = data.region_name.trim();
+      region = this.data.regions.find((r) => r.name.toLowerCase() === clean.toLowerCase());
+      if (!region) {
+        region = this.createRegion(clean, 'partner_application');
+      }
+    }
+    if (!region) throw new Error('Valid region is required');
+
+    // Resolve or create province under region
+    let province: LocationProvince | undefined = data.province_id && data.province_id !== 'other'
+      ? this.data.provinces.find((p) => p.id === data.province_id && p.region_id === region!.id)
+      : undefined;
+    if (!province && data.province_name) {
+      const clean = data.province_name.trim();
+      province = this.data.provinces.find(
+        (p) => p.region_id === region!.id && p.name.toLowerCase() === clean.toLowerCase()
+      );
+      if (!province) {
+        province = this.createProvince(clean, region.id, 'partner_application');
+      }
+    }
+    if (!province) throw new Error('Valid province is required');
+
+    // Resolve or create city under province
+    let city: LocationCity | undefined = data.city_id && data.city_id !== 'other'
+      ? this.data.cities.find((c) => c.id === data.city_id && c.province_id === province!.id)
+      : undefined;
+    if (!city && data.city_name) {
+      const clean = data.city_name.trim();
+      city = this.data.cities.find(
+        (c) => c.province_id === province!.id && c.name.toLowerCase() === clean.toLowerCase()
+      );
+      if (!city) {
+        city = this.createCity(clean, province.id, 'partner_application');
+      }
+    }
+    if (!city) throw new Error('Valid city / municipality is required');
+
+    return { region, province, city };
+  }
+
+  submitPartnerApplication(data: {
+    business_name: string;
+    business_category: string;
+    owner_representative: string;
+    email: string;
+    contact_number: string;
+    business_address: string;
+    region_id?: string;
+    province_id?: string;
+    city_id?: string;
+    region_name?: string;
+    province_name?: string;
+    city_name?: string;
+    business_description: string;
+    social_url?: string | null;
+    website_url?: string | null;
+  }): PartnerApplication {
+    const { region, province, city } = this.resolveOrCreateLocationChain(data);
+
+    const normalizedEmail = data.email.trim().toLowerCase();
+    const normalizedBiz = data.business_name.trim().toLowerCase();
+    const oneDayAgo = Date.now() - 24 * 60 * 60 * 1000;
+
+    const duplicate = this.data.partner_applications.find((app) => {
+      const sameIdentity =
+        app.email.toLowerCase() === normalizedEmail &&
+        app.business_name.trim().toLowerCase() === normalizedBiz;
+      const recent = new Date(app.created_at).getTime() >= oneDayAgo;
+      const activeStatus = app.status !== 'Rejected';
+      return sameIdentity && (recent || activeStatus);
+    });
+
+    if (duplicate) {
+      throw new Error('A partner application for this business and email has already been submitted.');
+    }
+
+    const now = new Date().toISOString();
+    const app: PartnerApplication = {
+      id: `app-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      business_name: data.business_name.trim(),
+      business_category: data.business_category.trim(),
+      owner_representative: data.owner_representative.trim(),
+      email: data.email.trim(),
+      contact_number: data.contact_number.trim(),
+      business_address: data.business_address.trim(),
+      region_id: region.id,
+      province_id: province.id,
+      city_id: city.id,
+      region_name: region.name,
+      province_name: province.name,
+      city_name: city.name,
+      business_description: data.business_description.trim(),
+      social_url: data.social_url?.trim() || null,
+      website_url: data.website_url?.trim() || null,
+      status: 'Pending',
+      internal_notes: null,
+      reviewed_by: null,
+      reviewed_at: null,
+      created_at: now,
+      updated_at: now,
+    };
+
+    this.data.partner_applications.unshift(app);
+    this.data.partner_application_status_history.unshift({
+      id: `apphist-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      application_id: app.id,
+      previous_status: null,
+      new_status: 'Pending',
+      internal_notes: null,
+      changed_by: 'public_submission',
+      changed_by_name: 'Public Applicant',
+      changed_at: now,
+    });
+    this.saveData(this.data);
+    return app;
+  }
+
+  getPartnerApplications(filters?: {
+    status?: string;
+    search?: string;
+    regionId?: string;
+    provinceId?: string;
+    cityId?: string;
+  }): PartnerApplication[] {
+    let list = [...this.data.partner_applications];
+    if (filters?.status && filters.status !== 'all') {
+      list = list.filter((a) => a.status === filters.status);
+    }
+    if (filters?.regionId) list = list.filter((a) => a.region_id === filters.regionId);
+    if (filters?.provinceId) list = list.filter((a) => a.province_id === filters.provinceId);
+    if (filters?.cityId) list = list.filter((a) => a.city_id === filters.cityId);
+    if (filters?.search) {
+      const q = filters.search.toLowerCase();
+      list = list.filter(
+        (a) =>
+          a.business_name.toLowerCase().includes(q) ||
+          a.owner_representative.toLowerCase().includes(q) ||
+          a.email.toLowerCase().includes(q) ||
+          a.business_category.toLowerCase().includes(q) ||
+          (a.city_name || '').toLowerCase().includes(q)
+      );
+    }
+    return list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  getPartnerApplicationById(id: string): {
+    application: PartnerApplication;
+    history: PartnerApplicationStatusHistory[];
+  } | null {
+    const application = this.data.partner_applications.find((a) => a.id === id);
+    if (!application) return null;
+    const history = this.data.partner_application_status_history
+      .filter((h) => h.application_id === id)
+      .sort((a, b) => new Date(b.changed_at).getTime() - new Date(a.changed_at).getTime());
+    return { application, history };
+  }
+
+  updatePartnerApplicationStatus(
+    id: string,
+    status: PartnerApplicationStatus,
+    internalNotes: string | null | undefined,
+    actorId: string
+  ): PartnerApplication {
+    const idx = this.data.partner_applications.findIndex((a) => a.id === id);
+    if (idx === -1) throw new Error('Partner application not found');
+    const current = this.data.partner_applications[idx];
+    const now = new Date().toISOString();
+    const actor = this.findUserById(actorId);
+
+    const updated: PartnerApplication = {
+      ...current,
+      status,
+      internal_notes: internalNotes !== undefined ? internalNotes : current.internal_notes,
+      reviewed_by: actorId,
+      reviewed_at: now,
+      updated_at: now,
+    };
+
+    this.data.partner_applications[idx] = updated;
+    if (current.merchant_user_id && current.status !== status) {
+      const account = this.data.users.find(u => u.id === current.merchant_user_id && u.role === 'merchant');
+      if (account && account.account_status !== 'deleted') {
+        account.account_status = status === 'Approved' ? 'active' : 'suspended';
+        account.updated_at = now;
+        if (status !== 'Approved') {
+          this.data.merchant_offers.filter(o => o.merchant_user_id === account.id).forEach(o => { o.is_active = false; });
+        }
+      }
+    }
+    this.data.partner_application_status_history.unshift({
+      id: `apphist-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      application_id: id,
+      previous_status: current.status,
+      new_status: status,
+      internal_notes: internalNotes !== undefined ? internalNotes : null,
+      changed_by: actorId,
+      changed_by_name: actor?.display_name || 'Staff',
+      changed_at: now,
+    });
+    this.logAuditEvent(actorId, undefined, 'update_partner_application', 'partner_application', id, {
+      previous_status: current.status,
+      new_status: status,
+    });
+    this.saveData(this.data);
+    return updated;
+  }
+
+  /**
+   * Creates the restricted merchant login linked to an approved application.
+   * The password is already hashed by the API layer so this persistence class
+   * never handles a plaintext credential.
+   */
+  provisionMerchantUser(applicationId: string, passwordHash: string, actorId: string): UserProfile {
+    const appIndex = this.data.partner_applications.findIndex((app) => app.id === applicationId);
+    if (appIndex === -1) throw new Error('Partner application not found');
+
+    const application = this.data.partner_applications[appIndex];
+    if (application.merchant_user_id) {
+      const existingMerchant = this.findUserById(application.merchant_user_id);
+      if (existingMerchant) {
+        const { password_hash: _passwordHash, ...safeExisting } = existingMerchant;
+        return safeExisting;
+      }
+    }
+
+    if (this.findUserByEmail(application.email)) {
+      throw new Error('This application email already belongs to an ILC account. Use a different business email or contact an administrator.');
+    }
+
+    const now = new Date().toISOString();
+    const merchant: UserProfile & { password_hash: string } = {
+      id: `usr-merchant-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      email: application.email.trim().toLowerCase(),
+      password_hash: passwordHash,
+      display_name: application.business_name,
+      avatar_url: null,
+      account_status: 'active',
+      role: 'merchant',
+      merchant_name: application.business_name,
+      created_at: now,
+      updated_at: now,
+    };
+
+    this.data.users.push(merchant);
+    this.data.partner_applications[appIndex] = {
+      ...application,
+      merchant_user_id: merchant.id,
+      updated_at: now,
+    };
+    this.logAuditEvent(actorId, undefined, 'provision_merchant_partner', 'partner_application', applicationId, {
+      merchant_user_id: merchant.id,
+      merchant_email: merchant.email,
+    });
+    this.saveData(this.data);
+
+    const { password_hash: _passwordHash, ...safeMerchant } = merchant;
+    return safeMerchant;
+  }
+
+  // --- STAFF USER MANAGEMENT (ADMIN ONLY) ---
+  getStaffUsers(): UserProfile[] {
+    return this.data.users
+      .filter((u) => u.role !== 'member')
+      .map(({ password_hash: _ph, ...safe }) => safe);
+  }
+
+  createStaffUser(
+    email: string,
+    passwordHash: string,
+    displayName: string,
+    role: 'staff' | 'admin',
+    actorId: string
+  ): UserProfile {
+    const existing = this.findUserByEmail(email);
+    if (existing) throw new Error('Email already registered');
+    const now = new Date().toISOString();
+    const newUser: UserProfile & { password_hash: string } = {
+      id: `usr-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      email: email.trim().toLowerCase(),
+      password_hash: passwordHash,
+      display_name: displayName.trim(),
+      avatar_url: null,
+      account_status: 'active',
+      role,
+      created_at: now,
+      updated_at: now,
+    };
+    this.data.users.push(newUser);
+    this.logAuditEvent(actorId, undefined, 'create_staff_user', 'user', newUser.id, {
+      role,
+    });
+    this.saveData(this.data);
+    const { password_hash: _ph, ...safe } = newUser;
+    return safe;
+  }
+
+  updateStaffUser(
+    userId: string,
+    updates: { role?: UserProfile['role']; account_status?: UserProfile['account_status'] },
+    actorId: string
+  ): UserProfile {
+    const user = this.data.users.find((u) => u.id === userId);
+    if (!user) throw new Error('User not found');
+    if (updates.role) user.role = updates.role;
+    if (updates.account_status) user.account_status = updates.account_status;
+    user.updated_at = new Date().toISOString();
+    this.logAuditEvent(actorId, undefined, 'update_staff_user', 'user', userId, updates);
+    this.saveData(this.data);
+    const { password_hash: _ph, ...safe } = user;
+    return safe;
   }
 
   // --- NOTIFICATION CAMPAIGNS ---
@@ -868,6 +1773,7 @@ class DatabaseManager {
         '';
       const duplicate = this.data.analytics_events.find((e) => {
         if (e.event_name !== eventName) return false;
+        if (properties?.session_id && e.event_properties?.session_id !== properties.session_id) return false;
         if ((e.user_id || null) !== (userId || null)) return false;
         const eEntity =
           e.event_properties?.video_id ||
@@ -898,6 +1804,37 @@ class DatabaseManager {
     }
     this.saveData(this.data);
     return event;
+  }
+
+  getMerchantOverview() {
+    const data = this.data;
+    const activity = data.analytics_events.filter(e => e.event_properties?.source === 'mobile_app');
+    const stats = (id: string) => ({
+      views: activity.filter(e => e.event_name === 'promotion_viewed' && e.event_properties?.promotion_id === id).length,
+      clicks: activity.filter(e => e.event_name === 'promotion_clicked' && e.event_properties?.promotion_id === id).length,
+    });
+    const approved = data.partner_applications.filter(a => a.status === 'Approved');
+    const accounts = data.users.filter(u => u.role === 'merchant');
+    const businesses = [
+      ...approved.map(a => ({ id: a.id, name: a.business_name, city: a.city_name, account: a.merchant_user_id || null })),
+      ...accounts.filter(u => !data.partner_applications.some(a => a.merchant_user_id === u.id))
+        .map(u => ({ id: u.id, name: u.merchant_name || u.display_name, city: '', account: u.id })),
+    ];
+    return {
+      members: data.users.filter(u => u.role === 'member').length,
+      sessions: new Set(activity.map(e => e.event_properties?.session_id).filter(Boolean)).size,
+      videoViews: activity.filter(e => e.event_name === 'video_viewed').length,
+      merchants: businesses.map(b => {
+        const offers = data.merchant_offers.filter(o => o.merchant_user_id === b.account);
+        const visits = data.merchant_redemptions.filter(r => r.merchant_user_id === b.account);
+        const reach = [b.id, ...offers.map(o => o.id)].map(stats);
+        return { ...b, city: b.city || offers[0]?.city, active: accounts.some(u => u.id === b.account && u.account_status === 'active'),
+          views: reach.reduce((n,r) => n + r.views, 0), clicks: reach.reduce((n,r) => n + r.clicks, 0),
+          live: offers.filter(o => o.is_active).length, visits: visits.length, points: visits.reduce((n,r) => n + r.points_earned, 0) };
+      }),
+      offers: this.getMerchantOffers(true).map(o => ({ ...o, ...stats(o.id) })),
+      ...this.getMerchantRedemptions(),
+    };
   }
 
   getAnalyticsEvents(): AnalyticsEvent[] {
@@ -1032,10 +1969,10 @@ class DatabaseManager {
       preset === '7d'
         ? '7 days'
         : preset === '30d'
-        ? '30 days'
-        : preset === '90d'
-        ? '90 days'
-        : 'period';
+          ? '30 days'
+          : preset === '90d'
+            ? '90 days'
+            : 'period';
 
     // =========================================================================
     // 1. KPI: TOTAL MEMBERS (Cumulative as of endMs vs cumulative as of startMs)
@@ -1146,10 +2083,10 @@ class DatabaseManager {
 
     const videoViewEventsInPrevPeriod = hasHistoricalData
       ? audienceEvents.filter((e) => {
-          if (e.event_name !== 'video_viewed') return false;
-          const t = new Date(e.occurred_at).getTime();
-          return t >= prevStartMs && t <= prevEndMs;
-        })
+        if (e.event_name !== 'video_viewed') return false;
+        const t = new Date(e.occurred_at).getTime();
+        return t >= prevStartMs && t <= prevEndMs;
+      })
       : null;
 
     const trackedVideoViewsCount = videoViewEventsInPeriod.length;
@@ -1168,6 +2105,7 @@ class DatabaseManager {
     };
 
     for (const s of (realYoutubeData.shorts || []) as any[]) {
+      if (!this.data.videos.some(v => v.youtube_video_id === s.id)) continue;
       const vCount = parseViewString(`${s.viewCount || ''} ${s.title || ''}`);
       if (vCount !== null) externalYoutubeViewsTotal += vCount;
     }
@@ -1340,8 +2278,10 @@ class DatabaseManager {
 
     // 1. All uploaded CMS VOD videos (never assume an uploaded video automatically has views)
     for (const v of this.data.videos) {
+      const provider = realYoutubeData.shorts.find(short => short.id === v.youtube_video_id);
+      const external = provider ? parseViewString(provider.viewCount) : null;
       const vViews = videoViewEventsInPeriod.filter(
-        (e) => e.event_properties?.video_id === v.id
+        (e) => e.event_properties?.video_id === v.id || (!!v.youtube_video_id && e.event_properties?.video_id === v.youtube_video_id)
       );
       const vEngagements = audienceEvents.filter((e) => {
         const t = new Date(e.occurred_at).getTime();
@@ -1373,51 +2313,11 @@ class DatabaseManager {
         trackedViews: vViews.length,
         uniqueViewers: uniqueMeasurable ? viewerIds.size : null,
         uniqueViewersMeasurable: uniqueMeasurable,
-        providerViews: null,
-        providerViewsLabel: null,
+        providerViews: external,
+        providerViewsLabel: provider?.viewCount || null,
         engagementActions: vEngagements.length,
-        totalMeasuredViews: vViews.length,
+        totalMeasuredViews: vViews.length + (external || 0),
       });
-    }
-
-    // 2. Also surface any YouTube catalog videos/shorts that have tracked in-app views or verified YouTube feed view counts
-    const ytCatalog = [
-      ...((realYoutubeData.videos || []) as any[]).map((y) => ({ ...y, isShort: false })),
-      ...((realYoutubeData.shorts || []) as any[]).map((s) => ({ ...s, isShort: true })),
-    ];
-
-    for (const yt of ytCatalog) {
-      const ytViews = videoViewEventsInPeriod.filter(
-        (e) => e.event_properties?.video_id === yt.id
-      );
-      const parsedProviderViews = parseViewString(`${yt.viewCount || ''} ${yt.title || ''}`);
-
-      if (ytViews.length > 0 || parsedProviderViews !== null) {
-        const viewerIds = new Set<string>();
-        for (const ev of ytViews) {
-          if (ev.user_id) viewerIds.add(ev.user_id);
-          else if (ev.event_properties?.session_id) viewerIds.add(String(ev.event_properties.session_id));
-        }
-
-        // Clean title if it had trailing view count text from YouTube scrape
-        const cleanTitle = String(yt.title || 'YouTube Broadcast').replace(/,\s*[\d.]+\s*thousand\s*views$/i, '');
-
-        contentItems.push({
-          id: yt.id,
-          title: cleanTitle,
-          source: 'youtube',
-          status: 'published',
-          categories: [yt.isShort ? 'YouTube Short' : 'YouTube Broadcast'],
-          publishedAt: null,
-          trackedViews: ytViews.length,
-          uniqueViewers: ytViews.length > 0 ? viewerIds.size : null,
-          uniqueViewersMeasurable: ytViews.length > 0,
-          providerViews: parsedProviderViews,
-          providerViewsLabel: yt.viewCount || (parsedProviderViews ? `${parsedProviderViews.toLocaleString()} views` : null),
-          engagementActions: 0,
-          totalMeasuredViews: ytViews.length + (parsedProviderViews || 0),
-        });
-      }
     }
 
     // Sort content performance:
@@ -1719,7 +2619,303 @@ class DatabaseManager {
       recentActivity,
     };
   }
+
+  // =========================================================================
+  // MERCHANT PARTNER PORTAL, QR REDEMPTION & POINTS
+  // =========================================================================
+
+  getMerchantOffers(includeInactive = false, merchantUserId?: string): MerchantOffer[] {
+    const visible = new Set(this.getLocationHierarchy().cities.map(c => c.name.toLowerCase()));
+    return this.data.merchant_offers
+      .filter(o => includeInactive || (o.is_active && visible.has(o.city.trim().toLowerCase()) &&
+        this.findUserById(o.merchant_user_id)?.account_status === 'active'))
+      .filter((o) => (merchantUserId ? o.merchant_user_id === merchantUserId : true))
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+  }
+
+  createMerchantOffer(input: {
+    promotion_image_url?: string;
+    merchant_user_id: string;
+    merchant_name: string;
+    title: string;
+    description: string;
+    discount_label: string;
+    offer_type: MerchantOfferType;
+    points_awarded: number;
+    city: string;
+  }): MerchantOffer {
+    const now = new Date().toISOString();
+    const offer: MerchantOffer = {
+      promotion_image_url: input.promotion_image_url,
+      id: `offer-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      merchant_user_id: input.merchant_user_id,
+      merchant_name: input.merchant_name,
+      title: input.title,
+      description: input.description,
+      discount_label: input.discount_label,
+      offer_type: input.offer_type,
+      points_awarded: Math.max(0, Math.round(input.points_awarded || 0)),
+      city: input.city || 'Philippines',
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    };
+    this.data.merchant_offers.unshift(offer);
+    this.logAuditEvent(
+      input.merchant_user_id,
+      undefined,
+      'merchant_offer_created',
+      'merchant_offer',
+      offer.id,
+      { title: offer.title, discount_label: offer.discount_label, points_awarded: offer.points_awarded }
+    );
+    this.saveData(this.data);
+    return offer;
+  }
+
+  updateMerchantOffer(id: string, updates: Partial<MerchantOffer>, actorId: string): MerchantOffer | null {
+    const idx = this.data.merchant_offers.findIndex((o) => o.id === id);
+    if (idx === -1) return null;
+    this.data.merchant_offers[idx] = {
+      ...this.data.merchant_offers[idx],
+      ...updates,
+      updated_at: new Date().toISOString(),
+    };
+    this.logAuditEvent(
+      actorId,
+      undefined,
+      'merchant_offer_updated',
+      'merchant_offer',
+      id,
+      { is_active: this.data.merchant_offers[idx].is_active }
+    );
+    this.saveData(this.data);
+    return this.data.merchant_offers[idx];
+  }
+
+  lookupMemberByQrCode(code: string): MerchantScanResult | null {
+    const normalized = code.trim().toUpperCase();
+    const card = this.data.membership_cards.find(
+      (c) => c.public_membership_code.toUpperCase() === normalized
+    );
+    if (!card) return null;
+    const member = this.data.users.find((u) => u.id === card.user_id);
+    if (!member) return null;
+    return {
+      valid: card.status === 'active' && member.account_status === 'active',
+      public_membership_code: card.public_membership_code,
+      card_status: card.status,
+      member_display_name: member.display_name,
+      points_balance: member.points_balance || 0,
+    };
+  }
+
+  recordMerchantRedemption(input: {
+    public_membership_code: string;
+    offer_id: string;
+    redeemed_by_user_id: string;
+    receipt_amount?: number | null;
+    notes?: string | null;
+  }): { redemption?: MerchantRedemption; points_balance?: number; error?: string } {
+    const normalized = input.public_membership_code.trim().toUpperCase();
+    const card = this.data.membership_cards.find(
+      (c) => c.public_membership_code.toUpperCase() === normalized
+    );
+    if (!card) {
+      return { error: 'Membership QR code not found.' };
+    }
+    if (card.status !== 'active') {
+      return { error: 'Membership pass is not active.' };
+    }
+
+    const memberIdx = this.data.users.findIndex((u) => u.id === card.user_id);
+    if (memberIdx === -1 || this.data.users[memberIdx].account_status !== 'active') {
+      return { error: 'Member account is not active.' };
+    }
+
+    const offer = this.data.merchant_offers.find((o) => o.id === input.offer_id);
+    if (!offer) {
+      return { error: 'Selected merchant offer not found.' };
+    }
+    if (!offer.is_active) {
+      return { error: 'Selected merchant offer is currently inactive.' };
+    }
+
+    const now = new Date().toISOString();
+    const pointsEarned = Math.max(0, Math.round(offer.points_awarded || 0));
+    const currentPoints = this.data.users[memberIdx].points_balance || 0;
+    const nextPoints = currentPoints + pointsEarned;
+    this.data.users[memberIdx].points_balance = nextPoints;
+    this.data.users[memberIdx].updated_at = now;
+
+    const redemption: MerchantRedemption = {
+      id: `mred-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      offer_id: offer.id,
+      offer_title: offer.title,
+      merchant_user_id: offer.merchant_user_id,
+      merchant_name: offer.merchant_name,
+      member_user_id: this.data.users[memberIdx].id,
+      member_display_name: this.data.users[memberIdx].display_name,
+      public_membership_code: card.public_membership_code,
+      discount_applied: offer.discount_label,
+      points_earned: pointsEarned,
+      receipt_amount: input.receipt_amount ?? null,
+      notes: input.notes ?? null,
+      redeemed_by_user_id: input.redeemed_by_user_id,
+      redeemed_at: now,
+    };
+
+    this.data.merchant_redemptions.unshift(redemption);
+
+    // Track in analytics so ILC Admin sees redemptions & business opportunities in real time
+    this.trackAnalytics(
+      'voucher_redeemed',
+      {
+        offer_id: offer.id,
+        offer_title: offer.title,
+        merchant_name: offer.merchant_name,
+        city: offer.city,
+        points_earned: pointsEarned,
+        discount_applied: offer.discount_label,
+      },
+      this.data.users[memberIdx].id,
+      0
+    );
+
+    this.logAuditEvent(
+      input.redeemed_by_user_id,
+      undefined,
+      'merchant_redemption_recorded',
+      'merchant_redemption',
+      redemption.id,
+      {
+        merchant_name: offer.merchant_name,
+        offer_title: offer.title,
+        public_membership_code: card.public_membership_code,
+        points_earned: pointsEarned,
+      }
+    );
+
+    this.saveData(this.data);
+    return { redemption, points_balance: nextPoints };
+  }
+
+  getMerchantRedemptions(merchantUserId?: string): {
+    redemptions: MerchantRedemption[];
+    summary: {
+      totalRedemptions: number;
+      totalPointsAwarded: number;
+      uniqueMembersServed: number;
+      topMerchants: Array<{ merchant_name: string; redemptions: number; points_awarded: number }>;
+    };
+  } {
+    const redemptions = this.data.merchant_redemptions
+      .filter((r) => (merchantUserId ? r.merchant_user_id === merchantUserId : true))
+      .sort((a, b) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime());
+
+    const totalPointsAwarded = redemptions.reduce((sum, r) => sum + (r.points_earned || 0), 0);
+    const uniqueMembersServed = new Set(redemptions.map((r) => r.member_user_id)).size;
+    const byMerchant = new Map<string, { redemptions: number; points_awarded: number }>();
+    for (const r of redemptions) {
+      const cur = byMerchant.get(r.merchant_name) || { redemptions: 0, points_awarded: 0 };
+      cur.redemptions += 1;
+      cur.points_awarded += r.points_earned || 0;
+      byMerchant.set(r.merchant_name, cur);
+    }
+    const topMerchants = Array.from(byMerchant.entries())
+      .map(([merchant_name, stats]) => ({ merchant_name, ...stats }))
+      .sort((a, b) => b.redemptions - a.redemptions);
+
+    return {
+      redemptions,
+      summary: {
+        totalRedemptions: redemptions.length,
+        totalPointsAwarded,
+        uniqueMembersServed,
+        topMerchants,
+      },
+    };
+  }
+
+  getMemberPoints(userId: string): { points_balance: number; redemptions: MerchantRedemption[] } {
+    const user = this.data.users.find((u) => u.id === userId);
+    const redemptions = this.data.merchant_redemptions
+      .filter((r) => r.member_user_id === userId)
+      .sort((a, b) => new Date(b.redeemed_at).getTime() - new Date(a.redeemed_at).getTime());
+    return {
+      points_balance: user?.points_balance || 0,
+      redemptions,
+    };
+  }
 }
 
 // Singleton database manager instance
 export const db = new DatabaseManager();
+
+
+// Local development uses the existing file. Hosted requests use isolated snapshots.
+// Only acknowledge a mutation if the saved revision was still current.
+export function withStorage<A extends unknown[]>(handler: (...args: A) => Promise<Response>) {
+  return async (...args: A): Promise<Response> => {
+    if (!process.env.VERCEL) return handler(...args);
+    if (!process.env.BLOB_READ_WRITE_TOKEN) return Response.json({error:'Storage is not configured.'},{status:503});
+    const {get, put, BlobPreconditionFailedError} = await import('@vercel/blob');
+    const key = 'ilc/content-v1.json';
+    try {
+      let current = await get(key,{access:'private',useCache:false});
+      if (!current) {
+        const hash = process.env.ILC_INITIAL_ADMIN_HASH?.trim();
+        if (!hash?.startsWith('scrypt:')) throw new Error('Missing administrator setup');
+        const initial = getInitialData();
+        const admin = initial.users.find(u=>u.role==='super_admin')!;
+        admin.password_hash = hash;
+        initial.users = [admin];
+        initial.membership_cards = [];
+        initial.analytics_events = [];
+        initial.audit_events = [];
+        initial.notification_campaigns = [];
+        initial.feedback = [];
+        initial.partner_applications = [];
+        initial.partner_application_status_history = [];
+        initial.welcome_gifts.forEach(g=>{g.is_active=false;});
+        initial.categories = editorial.categories;
+        initial.regions = editorial.regions;
+        initial.provinces = editorial.provinces;
+        initial.cities = editorial.cities;
+        for (const video of initial.videos) {
+          const saved = editorial.videos.find(v=>v.youtube_video_id===video.youtube_video_id);
+          if (saved) {
+            video.status = saved.status === 'published' ? 'published' : 'draft';
+            video.is_featured = !!saved.is_featured;
+          }
+        }
+        initial.member_gifts = [];
+        initial.merchant_offers = [];
+        initial.merchant_redemptions = [];
+        try {
+          await put(key,JSON.stringify(initial),{access:'private',addRandomSuffix:false,allowOverwrite:false});
+        } catch (error) {
+          // Another instance may have initialized the store.
+          current = await get(key,{access:'private',useCache:false});
+          if (!current) throw error;
+        }
+        if (!current) current = await get(key,{access:'private',useCache:false});
+      }
+      if (!current?.stream) throw new Error('Snapshot unavailable');
+      const state = {data:await new Response(current.stream).json() as DatabaseSchema,dirty:false};
+      const result = await requestState.run(state,()=>handler(...args));
+      if (result.ok && state.dirty) {
+        await put(key,JSON.stringify(state.data),{
+          access:'private',addRandomSuffix:false,allowOverwrite:true,ifMatch:current.blob.etag,
+        });
+      }
+      return result;
+    } catch (e) {
+      if (e instanceof BlobPreconditionFailedError) {
+        return Response.json({error:'Data changed. Please try again.'},{status:409});
+      }
+      console.error('CMS storage unavailable',e instanceof Error ? e.name : 'unknown');
+      return Response.json({error:'Storage unavailable. Please retry.'},{status:503});
+    }
+  };
+}
