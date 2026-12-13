@@ -27,7 +27,7 @@ class ApiClient {
     };
 
     const gatewayKey = process.env.EXPO_PUBLIC_ILC_ANON;
-    if (gatewayKey && API_BASE_URL === 'undefined') {
+    if (gatewayKey && API_BASE_URL === 'https://dcbzmaavsbevytffodhk.supabase.co/functions/v1/ilc') {
       headers.Authorization = 'Bearer ' + gatewayKey;
       if (this.token) headers['x-ilc-session'] = 'Bearer ' + this.token;
     } else if (this.token) {
