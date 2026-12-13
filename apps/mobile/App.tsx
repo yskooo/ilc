@@ -1,3 +1,4 @@
+import { Inbox } from './src/components/Inbox';
 import { remember, restoreViewer } from './src/services/viewerSession';
 import { api } from './src/services/api';
 import { installSounds } from './src/services/sound';
@@ -22,7 +23,7 @@ import { PrototypeTab, PrototypeTravelQuery } from './src/constants/prototypeThe
 import { ISLAND, TYPO } from './src/constants/uiTokens';
 import { authService, AuthResponse } from './src/services/auth';
 
-type Overlay = { kind: 'welcome' | 'login' | 'profile' | 'application' } | { kind: 'card'; offer?: MerchantOffer };
+type Overlay = { kind: 'welcome' | 'login' | 'profile' | 'inbox' | 'application' } | { kind: 'card'; offer?: MerchantOffer };
 
 export default function App() {
   useEffect(installSounds,[]);
@@ -61,9 +62,12 @@ export default function App() {
   }
 
   const [alertId,setAlertId] = useState<string>();
-  useEffect(()=>listenForAlerts(id=>{
+  function openInbox(id='inbox'){
     setAlertId(id);
-    setOverlay({kind:'profile'});
+    setOverlay({kind:'inbox'});
+  }
+  useEffect(()=>listenForAlerts(id=>{
+    openInbox(id);
     scroll.current?.scrollTo({y:0,animated:false});
   }),[]);
 
@@ -125,13 +129,17 @@ export default function App() {
           }} />
         ) : overlay?.kind === 'card' && member ? (
           <DigitalCard member={member} offer={overlay.offer} close={close} />
-        ) : overlay?.kind === 'profile' ? (
+        ) : (overlay?.kind === 'profile' || overlay?.kind === 'inbox') ? (
           <>
             <Pressable onPress={()=>{setAlertId(undefined);close();}} accessibilityRole="button" style={styles.back}>
               <Ionicons name="chevron-back" size={22} color={ISLAND.green}/><Text style={[TYPO.h3,{color:ISLAND.green}]}>Back</Text>
             </Pressable>
             <ScrollView contentContainerStyle={styles.content}>
-              <AccountScreen member={member} alertId={alertId} onLogin={()=>setOverlay({kind:'login'})} onLogout={logout}/>
+              {overlay.kind==='inbox' ? <>
+                <Inbox signedIn={!!member} alertId={alertId||'inbox'}/>
+                {!member && <Pressable accessibilityRole="button" onPress={openAccount} style={styles.back}><Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>Sign in</Text></Pressable>}
+              </> : <AccountScreen member={member} onLogin={openAccount} onLogout={logout}/>}
+
             </ScrollView>
           </>
         ) : overlay?.kind === 'application' ? (
@@ -146,16 +154,16 @@ export default function App() {
           </>
         ) : (
           <>
-            {desktop && <Header onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount}
+            {desktop && <Header onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount}
               navigation={{current:tab, select, card:() => showCard()}}
               onSearch={() => { if (tab !== 'explore') select('explore'); setSearch(true); }} />}
             {tab === 'explore' ? (
-              <ExploreScreen onProfile={()=>setOverlay({kind:'profile'})} search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
+              <ExploreScreen onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
                 onOpenPartners={(query = '') => { setMerchantSearch(query); select('partners'); }} onOpenMembership={() => select('rewards')}
                 member={member} onApply={()=>setOverlay({kind:'application'})} onOpenBookings={() => select('bookings')} />
             ) : (
               <>
-                {!desktop && <Header onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount} />}
+                {!desktop && <Header onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount} />}
                 <ScrollView ref={scroll} style={styles.body} contentContainerStyle={[styles.content, desktop && styles.page]}
                   keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
                   {tab === 'partners' && <MerchantsScreen initialSearch={merchantSearch} showCard={showCard} apply={() => setOverlay({ kind: 'application' })} />}

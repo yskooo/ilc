@@ -1,6 +1,6 @@
 import {randomUUID} from 'crypto';
 
-export type Room = {id:string;hotel:string;name:string;rate:number;units:number;capacity:number;active:boolean;closed:string[]};
+export type Room = {photo?:string;id:string;hotel:string;name:string;rate:number;units:number;capacity:number;active:boolean;closed:string[]};
 export type Reservation = {
   id:string;hotel:string;property:string;room:string;name:string;guest:string;guestName:string;
   start:string;end:string;guests:number;total:number;created:number;status:'pending'|'confirmed'|'cancelled'|'declined'|'expired';
@@ -51,7 +51,10 @@ export function mutateStay(data:StayData,actor:Actor,hotels:Property[],input:Rec
       throw Error('Enter a room name and valid availability.');
     const closed:string[]=Array.from(new Set<string>(input.closed));
     closed.forEach(date);
-    const next:Room={id:room?.id||randomUUID(),hotel:owner.id,name,closed,active:input.active,
+    const photo=input.photo===undefined ? room?.photo : input.photo;
+    if(photo!==undefined && (typeof photo!=='string'||photo.length>1500||
+      (photo!=='' && !/^https:\/\/[^\s/]+\//i.test(photo)))) throw Error('Use a public HTTPS image URL.');
+    const next:Room={photo:photo||'',id:room?.id||randomUUID(),hotel:owner.id,name,closed,active:input.active,
       units:integer(input.units,500),capacity:integer(input.capacity,50),rate:integer(input.rate,1000000)};
     for(const b of data.bookings.filter(b=>b.room===next.id && held(b) && b.end>today())){
       for(let t=date(b.start);t<date(b.end);t+=day){

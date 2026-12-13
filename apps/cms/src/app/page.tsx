@@ -507,13 +507,16 @@ export default function CMSDashboard() {
     } catch { showToast('Could not unpublish. Refresh and try again.',true); }
   }
 
-  const handleBroadcastConfirmation = async (campaign: NotificationCampaign) => {
+  const [publishing,setPublishing]=useState(false);
+  const handleBroadcastConfirmation = async (campaign: NotificationCampaign, push=false) => {
+    if (publishing) return;
+    setPublishing(true);
     try {
       const res = await fetch('/api/campaigns/notifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          action: 'broadcast',
+          action: push?'broadcast':'publish',
           campaign_id: campaign.id,
         }),
       });
@@ -525,7 +528,7 @@ export default function CMSDashboard() {
       fetchAudit();
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Could not save changes. Please try again.', true);
-    }
+    } finally {setPublishing(false);}
   };
 
   // --- LOCATIONS WORKFLOW ---
@@ -1454,21 +1457,21 @@ export default function CMSDashboard() {
                       </td>
                       <td style={{ textTransform: 'capitalize' }}>{n.target_audience || 'All'}</td>
                       <td>
-                        <span className={`badge badge-${n.status}`}>{n.status==='cancelled'?'Unpublished':n.status}</span>
+                        <span className={`badge badge-${n.status}`}>{n.status==='cancelled'?'Unpublished':n.status==='submitted'?'Published':n.status}</span>
                       </td>
                       <td>
                         <span style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-                          {n.provider_message_id || 'Not broadcasted'}
+                          {n.status==='cancelled'?'Removed from inbox':n.provider_message_id || 'Not published'}
                         </span>
                       </td>
                       <td>{formatILCDate(n.created_at)}</td>
                       <td style={{ textAlign: 'right' }}>
-                        {n.status === 'draft' ? (
+                        {n.status === 'draft' || n.status === 'cancelled' ? (
                           <button
                             className="btn btn-coral btn-sm"
                             onClick={() => setConfirmBroadcastCampaign(n)}
                           >
-                            Broadcast...
+                            Publish
                           </button>
                         ) : (
                           n.status==='submitted' ? <button className="btn btn-secondary" onClick={()=>unpublish(n.id)}>Unpublish</button> : <span>Hidden</span>
@@ -2232,7 +2235,7 @@ export default function CMSDashboard() {
           <div className="modal-overlay" onClick={() => setConfirmBroadcastCampaign(null)}>
             <div className="modal-content" style={{ maxWidth: '480px' }} onClick={(e) => e.stopPropagation()}>
               <h2 style={{ fontSize: '18px', color: 'var(--deep-ocean)', marginBottom: '8px' }}>
-                Confirm Notification Broadcast
+                Publish announcement
               </h2>
               <div
                 style={{
@@ -2244,7 +2247,7 @@ export default function CMSDashboard() {
                   fontSize: '13px',
                 }}
               >
-                This publishes to every viewer’s inbox and sends a push alert to subscribed mobile devices.
+                Both options publish to the viewer inbox. Choose “Publish & notify” to also send a new push alert to subscribed devices.
               </div>
 
               <div style={{ marginBottom: '16px' }}>
@@ -2254,16 +2257,12 @@ export default function CMSDashboard() {
                 </p>
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-                <button className="btn btn-secondary" onClick={() => setConfirmBroadcastCampaign(null)}>
+              <div style={{ display: 'flex', flexWrap:'wrap', justifyContent: 'flex-end', gap: '12px' }}>
+                <button disabled={publishing} className="btn btn-secondary" onClick={() => setConfirmBroadcastCampaign(null)}>
                   Cancel
                 </button>
-                <button
-                  className="btn btn-coral"
-                  onClick={() => handleBroadcastConfirmation(confirmBroadcastCampaign)}
-                >
-                  Confirm & Broadcast
-                </button>
+                <button disabled={publishing} className="btn btn-primary" onClick={() => handleBroadcastConfirmation(confirmBroadcastCampaign)}>Publish to inbox</button>
+                <button disabled={publishing} className="btn btn-secondary" onClick={() => handleBroadcastConfirmation(confirmBroadcastCampaign,true)}>Publish & notify</button>
               </div>
             </div>
           </div>

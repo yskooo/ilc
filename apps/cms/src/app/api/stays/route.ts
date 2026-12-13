@@ -30,7 +30,7 @@ export const GET=withStorage(async(req:NextRequest)=>{
   try {
     nights(start,end);
     const rooms=data.rooms.filter(r=>r.active && all.some(h=>h.id===r.hotel && h.business_category==='Hotel / Resort'))
-      .map(r=>({id:r.id,hotel:r.hotel,name:r.name,rate:r.rate,capacity:r.capacity,free:available(data,r,start,end)}));
+      .map(r=>({id:r.id,hotel:r.hotel,name:r.name,photo:r.photo,rate:r.rate,capacity:r.capacity,free:available(data,r,start,end)}));
     return NextResponse.json({rooms});
   } catch { return fail('Select valid dates, up to 30 nights.'); }
 });

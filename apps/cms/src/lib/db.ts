@@ -1652,7 +1652,7 @@ class DatabaseManager {
     const campaign = this.data.notification_campaigns.find((c) => c.id === campaignId);
     if (!campaign) throw new Error('Campaign not found');
 
-    if (campaign.status !== 'draft') throw new Error('Announcement already submitted.');
+    if (campaign.status !== 'draft' && campaign.status !== 'cancelled') throw new Error('Announcement already submitted.');
     if (campaign.target_audience && campaign.target_audience !== 'all') throw new Error('Only public announcements are supported.');
     campaign.status = 'submitted';
     campaign.provider_message_id = 'Inbox published';

@@ -19,6 +19,7 @@ export default function PartnerApplicationsModule({ onChanged }: { onChanged?: (
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [search, setSearch] = useState('');
 
+  const [rooms,setRooms]=useState<{id:string;name:string;photo?:string;rate:number;capacity:number;units:number;active:boolean;closed:string[]}[]>([]);
   const [selectedApp, setSelectedApp] = useState<PartnerApplication | null>(null);
   const [history, setHistory] = useState<PartnerApplicationStatusHistory[]>([]);
   const [nextStatus, setNextStatus] = useState<PartnerApplicationStatus>('Pending');
@@ -51,6 +52,7 @@ export default function PartnerApplicationsModule({ onChanged }: { onChanged?: (
 
   const openDetail = async (app: PartnerApplication) => {
     setCreated(false);
+    setRooms([]);
     setSelectedApp(app);
     setNextStatus(app.status);
     setInternalNotes(app.internal_notes || '');
@@ -61,6 +63,7 @@ export default function PartnerApplicationsModule({ onChanged }: { onChanged?: (
       const data = await res.json();
       if (res.ok && data.success) {
         setSelectedApp(data.application);
+        setRooms(data.rooms || []);
         setHistory(data.history || []);
       }
     } catch {
@@ -257,6 +260,16 @@ export default function PartnerApplicationsModule({ onChanged }: { onChanged?: (
               {selectedApp.website_url && <div><strong>Website:</strong> {selectedApp.website_url}</div>}
             </div>
 
+            {rooms.length>0 && <section style={{marginBottom:20}}>
+              <h3 style={{marginBottom:12}}>Room inventory</h3>
+              {rooms.map(r=><div key={r.id} style={{display:'flex',alignItems:'center',gap:12,marginBottom:12}}>
+                {r.photo && <img src={r.photo} alt={r.name} referrerPolicy="no-referrer" style={{width:86,height:68,objectFit:'cover',borderRadius:12}}/>}
+                <div><strong>{r.name}</strong> · {r.active?'Listed':'Paused'}
+                  <p>₱{r.rate.toLocaleString()} / night · {r.units} rooms · Sleeps {r.capacity}</p>
+                  {!!r.closed.length && <p>Closed nights · {r.closed.map(d=>formatILCDate(d)).join(', ')}</p>}
+                </div>
+              </div>)}
+            </section>}
             <form onSubmit={handleSaveReview}>
               <div className="form-group">
                 <label className="form-label">Update Application Status</label>

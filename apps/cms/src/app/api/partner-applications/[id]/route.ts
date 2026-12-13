@@ -24,7 +24,8 @@ async function handleGET(req: NextRequest, { params }: { params: { id: string } 
       return NextResponse.json({ error: 'Partner application not found' }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, ...record });
+    const rooms = db.stays().rooms.filter(room=>room.hotel===params.id);
+    return NextResponse.json({ success: true, ...record, rooms });
   } catch (err: any) {
     return NextResponse.json({ error: err.message || 'Failed to fetch partner application' }, { status: 500 });
   }

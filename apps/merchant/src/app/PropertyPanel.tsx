@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {formatILCDate} from '@ilc/shared';
 
-type Room={id:string;name:string;units:number;rate:number;capacity:number;active:boolean;closed:string[]};
+type Room={photo?:string;id:string;name:string;units:number;rate:number;capacity:number;active:boolean;closed:string[]};
 type Booking={id:string;name:string;guestName:string;guests:number;start:string;end:string;status:string;total:number;created:number};
 export type Management={hotel:boolean;pin?:{lat:number;lng:number};rooms:Room[];bookings:Booking[]};
 const blank:Room={id:'',name:'',units:1,rate:1500,capacity:2,active:true,closed:[]};
@@ -41,13 +41,15 @@ export function PropertyPanel({management,overview,pending,save}:{management:Man
         <h2>Room types</h2>
         {!rooms.length && <p>Add your first room type to accept test bookings.</p>}
         {rooms.map(r=><article className="roomLine" key={r.id}>
-          <div><h3>{r.name}</h3><p>₱{r.rate.toLocaleString()} per night · {r.units} {r.units===1?'room':'rooms'} · {r.capacity} {r.capacity===1?'guest':'guests'} each</p>
+          {r.photo && <img src={r.photo} alt={r.name} referrerPolicy="no-referrer" style={{width:92,height:74,objectFit:'cover',borderRadius:14}}/>}
+          <div style={{flex:1}}><h3>{r.name}</h3><p>₱{r.rate.toLocaleString()} per night · {r.units} {r.units===1?'room':'rooms'} · {r.capacity} {r.capacity===1?'guest':'guests'} each</p>
           <p>{r.active?'Listed':'Paused'} · {r.closed.length} closed nights</p></div>
           <button className="ghost" onClick={()=>{setRoom(r);setDay('');setMessage('');}}>Edit</button>
         </article>)}
         <form className="roomForm" onSubmit={e=>{e.preventDefault();void submit({...room,room:room.id,action:'save'},'Room saved.',true);}}>
           <h3>{room.id?'Edit room type':'Add room type'}</h3>
           <label>Room name<input required maxLength={80} value={room.name} placeholder="Garden suite" onChange={e=>setRoom({...room,name:e.target.value})}/></label>
+          <label>Room photo URL<input type="url" pattern="https://.*" placeholder="https://…" maxLength={1500} value={room.photo||''} onChange={e=>setRoom({...room,photo:e.target.value.trim()})}/></label>
           <div className="propertyFields">
             {(['rate','units','capacity'] as const).map((key,i)=><label key={key}>{['₱ per night','Rooms','Guests / room'][i]}
               <input required type="number" min="1" max={[1000000,500,50][i]} value={room[key]||''} onChange={e=>setRoom({...room,[key]:Number(e.target.value)})}/>

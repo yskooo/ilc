@@ -29,12 +29,12 @@ async function handlePOST(req: NextRequest, queue:(tokens:string[],campaign:{id:
     if (body.action==='unpublish') {
       return NextResponse.json({success:true,campaign:db.unpublishAnnouncement(body.campaign_id,user!.id)});
     }
-    if (body.action === 'broadcast') {
+    if (body.action === 'broadcast' || body.action === 'publish') {
       if (!body.campaign_id) {
         return NextResponse.json({ error: 'campaign_id is required for broadcast' }, { status: 400 });
       }
       const broadcasted = db.submitNotificationBroadcast(body.campaign_id, user!.id);
-      queue(db.announcementTokens(),broadcasted);
+      if (body.action==='broadcast') queue(db.announcementTokens(),broadcasted);
       return NextResponse.json({ success: true, campaign: broadcasted });
     }
 

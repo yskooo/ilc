@@ -9,7 +9,7 @@ import {PrototypeQrCode} from './PrototypeArtwork';
 import {useFeed} from './Offers';
 import {motion} from './WebMotion';
 
-type Room={id:string;hotel:string;name:string;rate:number;free:number;capacity:number};
+type Room={photo?:string;id:string;hotel:string;name:string;rate:number;free:number;capacity:number};
 type Booking={id:string;name:string;property:string;total:number;start:string;end:string;status:string;created:number};
 const money=(amount:number)=>'₱'+amount.toLocaleString('en-PH');
 
@@ -56,6 +56,8 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
           <Text style={s.copy}>{h.city} · {h.description}</Text>
           {rooms?.length===0 && <Text style={s.copy}>No matching rooms for this stay.</Text>}
           {rooms?.map(r=><View key={r.id} style={s.room}>
+            {r.photo && <Image source={{uri:r.photo}} accessibilityLabel={r.name} resizeMode="cover"
+              style={{width:'100%',aspectRatio:1.78,maxHeight:310,borderRadius:15,backgroundColor:ISLAND.mint}}/>}
             <Text style={s.heading}>{r.name}</Text>
             <Text style={s.copy}>{r.free} left · Up to {r.capacity} {r.capacity===1?'guest':'guests'} · {money(r.rate)} per night</Text>
             <Text style={s.title}>{money(nights*r.rate)} total</Text>

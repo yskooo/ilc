@@ -1,7 +1,7 @@
 import { motion } from './WebMotion';
 import { TABS, PrototypeTab } from '../constants/prototypeTheme';
 import React from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ISLAND, TYPO } from '../constants/uiTokens';
 
@@ -9,17 +9,20 @@ interface Props {
   navigation?: { current: PrototypeTab; select: (key: PrototypeTab) => void; card: () => void };
   name?: string;
   onHome: () => void;
+  onInbox?:()=>void;
   onProfile?:()=>void;
   onAccount: () => void;
   onSearch?: () => void;
 }
 
-export function Header({ navigation, onProfile, name, onHome, onAccount, onSearch }: Props) {
+export function Header({ navigation, onInbox, onProfile, name, onHome, onAccount, onSearch }: Props) {
+  const {width}=useWindowDimensions();
+  const compact=width<380;
   return (
     <View style={styles.header}>
-      <View style={[styles.row, navigation && { minHeight: 76 }]}>
+      <View style={[styles.row, compact && {paddingHorizontal:8,gap:3}, navigation && { minHeight: 76 }]}>
         <Pressable accessibilityLabel="Island Living Channel home" accessibilityRole="button" onPress={onHome}>
-          <Image accessible={false} source={require('../../assets/brand/ilc-light.png')} style={styles.logo} resizeMode="contain" />
+          <Image accessible={false} source={require('../../assets/brand/ilc-light.png')} style={[styles.logo, compact && {width:Math.max(68,width-238)}]} resizeMode="contain" />
         </Pressable>
         {navigation && <View style={styles.nav}>
           {TABS.map(([key,label]) => {
@@ -31,7 +34,7 @@ export function Header({ navigation, onProfile, name, onHome, onAccount, onSearc
             </Pressable>;
           })}
         </View>}
-        <View style={styles.actions}>
+        <View style={[styles.actions, compact && {gap:0}]}>
         {navigation && <Pressable {...motion('control')} accessibilityRole="button" accessibilityLabel="Digital card" onPress={navigation.card} style={styles.item}>
           <Ionicons name="qr-code-outline" size={18} color={ISLAND.green} />
           <Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>Digital card</Text>
@@ -39,10 +42,13 @@ export function Header({ navigation, onProfile, name, onHome, onAccount, onSearc
         {onSearch && <Pressable accessibilityRole="button" accessibilityLabel="Search videos" {...motion('control')} onPress={onSearch} style={styles.search}>
           <Ionicons name="search-outline" size={23} color={ISLAND.ink} />
         </Pressable>}
+        {onInbox && <Pressable accessibilityRole="button" accessibilityLabel="Open announcements" {...motion('control')} onPress={onInbox} style={styles.search}>
+          <Ionicons name="notifications-outline" size={23} color={ISLAND.ink}/>
+        </Pressable>}
         {!name && onProfile && <Pressable {...motion('control')} accessibilityRole="button" accessibilityLabel="Open profile" onPress={onProfile} style={styles.search}>
           <Ionicons name="person-circle-outline" color={ISLAND.green} size={26}/>
         </Pressable>}
-        <Pressable accessibilityRole="button" {...motion('pill')} accessibilityLabel={name?'Open profile':'Sign in'} onPress={onAccount} style={styles.account}>
+        <Pressable accessibilityRole="button" {...motion('pill')} accessibilityLabel={name?'Open profile':'Sign in'} onPress={onAccount} style={[styles.account, compact && {paddingHorizontal:9}]}>
           {!!name && <Ionicons name="person-outline" color="white" size={17} />}
           <Text style={styles.name} numberOfLines={1}>{name || 'Sign in'}</Text>
         </Pressable>
