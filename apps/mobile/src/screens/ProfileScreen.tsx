@@ -25,23 +25,26 @@ interface Props {
 }
 
 export function DigitalCard({ member, offer, close }: { member: AuthResponse; offer?: MerchantOffer; close: () => void }) {
+  const desktop=useDesktop();
   const width = useWindowDimensions().width;
   const code = member.membership?.public_membership_code;
   return (
-    <ScrollView contentContainerStyle={styles.full}>
+    <ScrollView contentContainerStyle={[styles.full,desktop && {width:'100%',maxWidth:1264,alignSelf:'center',justifyContent:'flex-start',backgroundColor:ISLAND.background,paddingTop:32}]}>
       <View style={styles.top}>
-        <Image source={require('../../assets/brand/ilc-light.png')} style={styles.logo} resizeMode="contain" />
+        {desktop ? <Text accessibilityRole="header" style={styles.title}>Digital card</Text> :
+          <Image source={require('../../assets/brand/ilc-light.png')} style={styles.logo} resizeMode="contain" />}
         <Pressable accessibilityRole="button" accessibilityLabel="Close digital card" onPress={close} style={styles.close}>
           <Ionicons name="close" color={ISLAND.ink} size={24} />
         </Pressable>
       </View>
-      <View style={styles.center}>
-        <View style={{ width: '100%' }}>
+      <View style={[styles.center,desktop && {flexDirection:'row',flexGrow:0,paddingVertical:56,backgroundColor:'white',borderRadius:28}]}>
+        <View style={{alignItems:'center',flexShrink:1, width: desktop?'50%':'100%' }}>
           <MembershipCardView name={member.user.display_name} membershipCode={code} />
         </View>
+        <View style={[styles.center,{flexGrow:0},desktop && {width:'50%',borderLeftWidth:1,borderColor:ISLAND.field}]}>
         {code && <PrototypeQrCode seed={code} size={Math.min(254, width - 48)} />}
         <Text selectable style={[TYPO.cardMono, { color: ISLAND.ink }]}>{code}</Text>
-        <Text style={[styles.caption, { textAlign: 'center' }]}>Show this code to the cashier before you pay.</Text>
+        <Text style={[styles.caption, { textAlign: 'center' }]}>Show this code to the cashier before you pay.</Text></View>
       </View>
       {offer && (
         <View style={styles.block}>
@@ -86,9 +89,12 @@ function Wallet({ member, showCard, refresh }: Pick<Props, 'showCard' | 'refresh
 }
 
 export function AccountScreen({member,alertId,onLogout,onLogin}:Pick<Props,'member'|'alertId'|'onLogout'|'onLogin'>) {
+  const desktop=useDesktop();
   const [sounds,setSounds]=React.useState(soundsEnabled);
   return <View style={styles.stack}>
     <Text accessibilityRole="header" style={styles.title}>Profile</Text>
+    <View style={desktop?{flexDirection:'row',gap:24}:styles.stack}>
+    <View style={[styles.stack, desktop && {flex:1}]}>
     <View style={[styles.block,styles.top]}>
       <Ionicons name="person-circle" size={46} color={ISLAND.green}/>
       <View style={{flex:1}}>
@@ -96,8 +102,7 @@ export function AccountScreen({member,alertId,onLogout,onLogin}:Pick<Props,'memb
         {member && <Text style={styles.caption}>{member.user.email}</Text>}
       </View>
     </View>
-    <Text style={[TYPO.h3,{color:ISLAND.ink}]}>Notifications</Text>
-    <Inbox key={member?.user.id||'guest'} alertId={alertId} signedIn={!!member} />
+
       <Pressable accessibilityRole="switch" accessibilityState={{checked:sounds}} onPress={()=>{changeSounds(!sounds);setSounds(!sounds);}}
         style={[styles.top,{backgroundColor:'white',padding:16,borderRadius:18}]}>
         <Ionicons name={sounds?'volume-medium-outline':'volume-mute-outline'} size={23} color={ISLAND.green}/>
@@ -108,6 +113,10 @@ export function AccountScreen({member,alertId,onLogout,onLogin}:Pick<Props,'memb
     <Pressable accessibilityRole="button" onPress={member?onLogout:onLogin} style={styles.join}>
       <Text style={styles.link}>{member?'Sign out':'Sign in'}</Text>
     </Pressable>
+    </View><View style={[styles.stack,desktop && {flex:1.5}]}>
+      <Text style={[TYPO.h3,{color:ISLAND.ink}]}>Notifications</Text>
+      <Inbox key={member?.user.id||'guest'} alertId={alertId} signedIn={!!member}/>
+    </View></View>
   </View>;
 }
 

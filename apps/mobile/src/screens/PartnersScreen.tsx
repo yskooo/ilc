@@ -1,3 +1,4 @@
+import {useDesktop} from '../components/WebMotion';
 import React, { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -32,6 +33,7 @@ const steps = [
 
 export function MerchantApplication({ onDone, onStep, hotel }: { hotel?:boolean; onDone: () => void; onStep: () => void }) {
   const [form, setForm] = useState(hotel ? {...fields,business_category:"Hotel / Resort"} : fields);
+  const desktop=useDesktop();
   const [step, setStep] = useState(0);
   const [query, setQuery] = useState('');
   const [custom, setCustom] = useState(false);
@@ -95,7 +97,8 @@ export function MerchantApplication({ onDone, onStep, hotel }: { hotel?:boolean;
     <Pressable accessibilityRole="button" style={styles.next} onPress={onDone}><Text style={styles.white}>{hotel?'Back to bookings':'Back to merchants'}</Text></Pressable>
   </View>;
 
-  return <View style={styles.stack}>
+  return <View style={[styles.stack, desktop && {flexDirection:'row',alignItems:'flex-start',gap:48}]}>
+    <View style={[styles.stack,{paddingBottom:0},desktop && {flex:2,padding:24,backgroundColor:ISLAND.mint,borderRadius:24}]}>
     <View style={styles.row}>{stages.map((name,i) => <View key={name} style={[styles.bar, i <= step && styles.filled]} />)}</View>
     <View style={styles.group}>
       <Text style={styles.link}>{hotel?'Hotel application':'Merchant application'} · {step + 1} of 3</Text>
@@ -106,6 +109,7 @@ export function MerchantApplication({ onDone, onStep, hotel }: { hotel?:boolean;
         'Your business email will be your dashboard login. After approval, the ILC team will send access details to this address.',
       ][step]}</Text>
     </View>
+    </View><View style={[styles.stack,desktop && {flex:3}]}>
     {step === 0 && <>
       {field('business_name', 'Business name', 'As shown on your storefront')}
       <View style={styles.group}>
@@ -170,6 +174,7 @@ export function MerchantApplication({ onDone, onStep, hotel }: { hotel?:boolean;
       <Pressable accessibilityRole="button" disabled={pending} style={styles.next} onPress={next}>
         {pending ? <ActivityIndicator color="white" /> : <Text style={styles.white}>{step === 2 ? 'Submit application' : 'Continue'}</Text>}
       </Pressable>
+    </View>
     </View>
   </View>;
 }

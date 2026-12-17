@@ -84,7 +84,7 @@ export function ExploreScreen({
       setLocations(places);
       const published = data.videos.filter(video => video.status === 'published');
       setVideos(published);
-      setCategories(data.categories.filter(c => c.is_visible !== false));
+      setCategories(data.categories.filter(c => c.is_visible !== false && published.some(v => v.categories.includes(c.name))));
       setPlayer(current => current ? published.find(v => v.id === current.id) || null : null);
     }).catch(() => {
       if (!active) return;

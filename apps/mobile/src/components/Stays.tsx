@@ -55,7 +55,8 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
           <Text style={s.title}>{h.name}</Text>
           <Text style={s.copy}>{h.city} · {h.description}</Text>
           {rooms?.length===0 && <Text style={s.copy}>No matching rooms for this stay.</Text>}
-          {rooms?.map(r=><View key={r.id} style={s.room}>
+          <View style={{flexDirection:'row',gap:16,flexWrap:'wrap'}}>
+          {rooms?.map(r=><View key={r.id} style={[s.room,{flexGrow:1,flexBasis:320,minWidth:0}]}>
             {r.photo && <Image source={{uri:r.photo}} accessibilityLabel={r.name} resizeMode="cover"
               style={{width:'100%',aspectRatio:1.78,maxHeight:310,borderRadius:15,backgroundColor:ISLAND.mint}}/>}
             <Text style={s.heading}>{r.name}</Text>
@@ -77,6 +78,7 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
               <Text style={s.white}>{signedIn?'Review test booking':'Sign in to book'}</Text>
             </Pressable>}
           </View>)}
+          </View>
           <BusinessMap place={h}/>
         </View>;
       })}

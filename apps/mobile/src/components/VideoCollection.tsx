@@ -105,10 +105,10 @@ export function VideoCollection({ collection, videos, categories, locations, the
               chipRow('All', categories.map(c => ({ id: c.name, name: c.name })), topic, setTopic)}
             {showPlaces && locations && (
               <>
-                {chipRow('All regions', locations.regions, region, id => { setRegion(id); setProvince(''); setCity(''); })}
-                {!!region && chipRow('All provinces', locations.provinces.filter(p => p.region_id === region), province,
+                {chipRow('All regions', locations.regions.filter(r=>videos.some(v=>v.region_id===r.id)), region, id => { setRegion(id); setProvince(''); setCity(''); })}
+                {!!region && chipRow('All provinces', locations.provinces.filter(p => p.region_id === region && videos.some(v=>v.province_id===p.id)), province,
                   id => { setProvince(id); setCity(''); })}
-                {!!province && chipRow('All cities', locations.cities.filter(c => c.province_id === province), city, setCity)}
+                {!!province && chipRow('All cities', locations.cities.filter(c => c.province_id === province && videos.some(v=>v.city_id===c.id)), city, setCity)}
               </>
             )}
             {!!region && !showPlaces && (

@@ -444,3 +444,79 @@ button {
 @media (prefers-reduced-motion:reduce) {
   .admin-shell *, .admin-shell *::before, .admin-shell *::after { transition:none !important; animation:none !important; }
 }
+
+/* Keep related tasks within a single workspace. */
+.workspace-tabs, .gift-tools, .zone-test {display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.workspace-tabs {border-bottom:1px solid var(--border);margin-bottom:22px;gap:18px}
+.workspace-tabs button {font:inherit;font-weight:600;font-size:14px;min-height:44px;background:none;color:var(--muted-text);border:0;border-bottom:3px solid transparent;cursor:pointer}
+.workspace-tabs button:hover,.workspace-tabs button[aria-pressed=true] {color:var(--palm-green);border-color:currentColor}
+.admin-shell .levels button {flex:1 0 auto;white-space:nowrap;padding:10px 12px}
+.place-create {margin:0 0 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.place-create form:not([hidden]) {flex:1 1 320px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;align-items:center}
+.place-create form .form-group {margin:0;min-width:0}
+.place-create h3 {grid-column:1/-1}
+.place-create .input-field {width:100%}
+.admin-shell .place-manager,.admin-shell .catalog,.gift-admin section.ledger {padding:8px 18px}
+.admin-shell .place-manager {padding-top:18px}
+.admin-shell .place-item,.catalog article,.ledger article {margin:0;padding:12px 0;gap:10px}
+.catalog article+article,.ledger article+article {border-top:1px solid var(--border)}
+.catalog article {display:grid;grid-template-columns:30px minmax(0,1fr) 112px 112px 68px 76px}
+.catalog .badge {justify-self:start}
+.ordinal {font-size:13px;text-align:center;background:var(--surface-alt);border-radius:8px;padding:7px 0}
+.tally,.ordinal,.zone-test,.zone-grid p,.chart-label {font-size:14px;color:var(--muted-text)}
+.admin-shell .catalog .btn,.admin-shell .place-item .btn,.gift-entry .btn {padding:6px 14px;min-height:38px;font-size:14px}
+.place-item>div {display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}
+.place-item .badge {grid-column:2;grid-row:1/3}
+.place-item strong,.catalog strong,.ledger h3 {overflow-wrap:anywhere}
+.gift-tools .levels {margin-right:auto}
+.gift-admin .gift-tools input {flex:1 1 190px;max-width:350px}
+.gift-admin .gift-tools select {width:auto}
+.gift-admin article.gift-entry {border-left:5px solid var(--palm-green)}
+.gift-admin .ledger h3 {font-size:16px;margin:0 0 3px}
+.gift-admin .ledger p+p,.gift-entry p+p {font-size:13px;margin-top:4px}
+.zone-test {margin-bottom:18px}
+.zone-grid,.chart-grid {display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+.zone-grid article,.exec-chart {padding:20px;min-width:0}
+.zone-grid h3,.exec-chart h3 {margin:10px 0 6px;font-size:17px}
+.zone-grid p {margin:6px 0 12px;line-height:1.5}
+.zone-grid a {color:var(--palm-green);font-variant-numeric:tabular-nums;font-size:14px}
+.chart-grid {margin:0 0 22px}
+.exec-chart h3 {margin:0 0 18px}
+.chart-label {display:flex;justify-content:space-between;gap:10px;margin:12px 0 5px}
+.chart-label span {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chart-label b {color:var(--deep-ocean)}
+.exec-chart .rail {background:#eaf0ef;height:8px;border-radius:8px;overflow:hidden}
+.exec-chart .rail div {height:100%;border-radius:inherit}
+@media(max-width:980px){
+  .catalog article {grid-template-columns:26px minmax(0,1fr) auto auto}
+  .catalog .tally {grid-column:2}
+  .catalog .badge {grid-row:1;grid-column:3/5}
+}
+@media(max-width:700px){
+  .admin-shell .levels button {font-size:13px;padding:9px 6px;min-height:44px}
+  .gift-admin .gift-tools .levels,.gift-admin .gift-tools input {max-width:none;width:100%}
+  .admin-shell .place-manager,.admin-shell .catalog,.gift-admin section.ledger {padding:12px}
+  .catalog article {grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
+  .catalog .ordinal {display:none}
+  .catalog .badge {grid-column:2/4}
+  .catalog .tally {grid-column:1;font-size:12px}
+  .catalog strong {font-size:14px}
+  .admin-shell .catalog .btn,.admin-shell .place-item .btn,.gift-entry .btn {min-height:44px;padding:6px 10px}
+  .workspace-tabs {gap:12px}
+  .workspace-tabs button {font-size:13px}
+}
+
+.place-create {margin:14px 0;padding:14px;background:var(--surface-alt);border-radius:14px}
+.place-item div p {margin:0}
+.gift-icon {width:48px;height:48px;border-radius:16px;background:var(--palm-light);color:var(--palm-green);padding:10px;align-self:flex-start}
+.ledger code {color:var(--deep-ocean);background:var(--surface-alt);padding:6px 9px;border-radius:8px}
+@media(min-width:1050px) {
+  .ledger article {display:grid;grid-template-columns:1.5fr 1fr 1fr 90px;justify-items:start}
+  .ledger .badge {justify-self:end}
+}
+@media(max-width:640px) {
+  .gift-icon {display:none}
+  .ledger article {display:grid;grid-template-columns:1fr auto;justify-items:start}
+  .ledger .badge {grid-row:1;grid-column:2}
+  .ledger code,.ledger article>div+code+div {grid-column:1/-1}
+}

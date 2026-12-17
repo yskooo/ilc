@@ -55,7 +55,7 @@ export default function CMSDashboard() {
     if (!user) return;
     const refresh = () => {
       if (activeTab === 'dashboard' || activeTab === 'members') void fetchMembers();
-      if (activeTab === 'dashboard' || activeTab === 'vod') void fetchVideos();
+      if (activeTab === 'dashboard' || activeTab === 'vod' || activeTab==='categories') void fetchVideos();
       if (activeTab === 'dashboard') void fetchPartnerApplications();
     };
     window.addEventListener('focus', refresh);
@@ -72,6 +72,12 @@ export default function CMSDashboard() {
   }, [menuOpen]);
 
   // --- DATA STATES ---
+  const sections: [typeof activeTab,string][][] = [
+    [['vod','Videos'],['categories','Categories']],
+    [['hierarchy','Places'],['locations','Geofences']],
+    [['applications','Applications'],['merchants','Insights'],['feedback','Feedback']],
+  ];
+  const section=sections.find(items=>items.some(([id])=>id===activeTab));
   const [videos, setVideos] = useState<Video[]>([]);
   const [categories, setCategories] = useState<VideoCategory[]>([]);
   const [regions, setRegions] = useState<LocationRegion[]>([]);
@@ -800,11 +806,7 @@ export default function CMSDashboard() {
                   label: 'VOD Library',
                   svg: 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z',
                 },
-                {
-                  id: 'categories',
-                  label: 'Content Categories',
-                  svg: 'M12 2l-5.5 9h11L12 2zm0 3.84L13.93 9h-3.87L12 5.84zM17.5 13c-2.49 0-4.5 2.01-4.5 4.5s2.01 4.5 4.5 4.5 4.5-2.01 4.5-4.5-2.01-4.5-4.5-4.5zm0 7c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5zM3 21.5h8v-8H3v8zm2-6h4v4H5v-4z',
-                },
+
                 {
                   id: 'hierarchy',
                   label: 'Locations',
@@ -817,14 +819,10 @@ export default function CMSDashboard() {
               items: [
                 {
                   id: 'applications',
-                  label: 'Merchant Applications',
+                  label: 'Merchants',
                   svg: 'M20 6h-4V4c0-1.11-.89-2-2-2h-4c-1.11 0-2 .89-2 2v2H4c-1.11 0-1.99.89-1.99 2L2 19c0 1.11.89 2 2 2h16c1.11 0 2-.89 2-2V8c0-1.11-.89-2-2-2zm-6 0h-4V4h4v2z',
                 },
-                {
-                  id: 'merchants',
-                  label: 'Merchant Insights',
-                  svg: 'M3 5h6v6H3V5zm2 2v2h2V7H5zm8-2h6v6h-6V5zm2 2v2h2V7h-2zM3 13h6v6H3v-6zm2 2v2h2v-2H5zm11-2h2v2h-2v-2zm-3 0h2v4h-2v-4zm3 4h2v2h-2v-2zm2-2h2v4h-2v-4z',
-                },
+
                 {
                   id: 'gifts',
                   label: 'Welcome Gifts',
@@ -835,16 +833,8 @@ export default function CMSDashboard() {
                   label: 'Announcements',
                   svg: 'M18 11v2h4v-2h-4zm-2 6.61c.96.71 2.21 1.65 3.2 2.39.4-.53.8-1.07 1.2-1.6-.99-.74-2.24-1.68-3.2-2.4-.4.54-.8 1.08-1.2 1.61zM20.4 5.6c-.4-.53-.8-1.07-1.2-1.6-.99.74-2.24 1.68-3.2 2.4.4.53.8 1.07 1.2 1.6.96-.72 2.21-1.65 3.2-2.4zM4 9c-1.1 0-2 .9-2 2v2c0 1.1.9 2 2 2h1v4h2v-4h1l5 3V6L8 9H4zm11.5 3c0-1.33-.58-2.53-1.5-3.35v6.69c.92-.81 1.5-2.01 1.5-3.34z',
                 },
-                {
-                  id: 'locations',
-                  label: 'Hub Geofences',
-                  svg: 'M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z',
-                },
-                {
-                  id: 'feedback',
-                  label: 'Merchant Feedback',
-                  svg: 'M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z',
-                },
+
+
                 {
                   id: 'members',
                   label: 'App Users',
@@ -890,7 +880,7 @@ export default function CMSDashboard() {
               )}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.125rem' }}>
                 {group.items.map((item) => {
-                  const isActive = activeTab === item.id;
+                  const isActive = (section?.[0][0] || activeTab) === item.id;
                   return (
                     <button
                       key={item.id}
@@ -1058,6 +1048,9 @@ export default function CMSDashboard() {
           </div>
         )}
 
+        {section && <nav className="workspace-tabs" aria-label="Section">
+          {section.map(([id,title])=><button key={id} aria-pressed={id===activeTab} onClick={()=>setActiveTab(id)}>{title}</button>)}
+        </nav>}
         {/* TAB 1: OVERVIEW DASHBOARD */}
         {activeTab === 'dashboard' && (
           <div>
@@ -1202,7 +1195,7 @@ export default function CMSDashboard() {
 
         {/* TAB 1C: CATEGORIES */}
         {activeTab === 'categories' && (
-          <CategoriesLocationsModule mode="categories" isAdmin={isAdministrator} onChanged={fetchVideos} />
+          <CategoriesLocationsModule mode="categories" videos={videos} isAdmin={isAdministrator} onChanged={fetchVideos} />
         )}
 
         {/* TAB 1D: HIERARCHICAL LOCATIONS */}
@@ -1487,63 +1480,21 @@ export default function CMSDashboard() {
 
         {/* TAB 5: CAMPAIGN LOCATIONS (GEOFENCES) */}
         {activeTab === 'locations' && (
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+          <div className="zones">
+            <div className="report-row">
               <div>
                 <h1 style={{ fontSize: '28px', color: 'var(--deep-ocean)', marginBottom: '4px' }}>
-                  Transit Hubs & Campaign Geofences
+                  Geofences
                 </h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Configure island coordinate perimeters for proximity-triggered messages and merchant welcome hubs.
+                  Check whether this device is inside an active zone. No alerts are sent.
                 </p>
               </div>
               <button className="btn btn-primary" onClick={() => setIsAddLocationModalOpen(true)}>
-                + Add Island Location
+                + Add zone
               </button>
             </div>
-
-            <div className="data-table-container">
-              <table className="data-table">
-                <thead>
-                  <tr>
-                    <th>Location / Transit Hub Name</th>
-                    <th>Description</th>
-                    <th>Coordinates (Lat, Lng)</th>
-                    <th>Radius</th>
-                    <th>Status</th>
-                    <th>Associated Campaign</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {locations.map((loc) => (
-                    <tr key={loc.id}>
-                      <td>
-                        <p style={{ fontWeight: 600, color: 'var(--deep-ocean)' }}>{loc.name}</p>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: '13px', color: 'var(--muted-text)' }}>{loc.description || '—'}</span>
-                      </td>
-                      <td>
-                        <code>
-                          {loc.latitude.toFixed(4)}, {loc.longitude.toFixed(4)}
-                        </code>
-                      </td>
-                      <td>{loc.radius_meters} meters</td>
-                      <td>
-                        <span className={`badge ${loc.is_active ? 'badge-active' : 'badge-archived'}`}>
-                          {loc.is_active ? 'Active' : 'Inactive'}
-                        </span>
-                      </td>
-                      <td>
-                        <span style={{ fontSize: '12px', color: 'var(--muted-text)' }}>
-                          {loc.associated_campaign_id || 'General Welcome Hub'}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ZoneCheck locations={locations} />
           </div>
         )}
 
@@ -2451,4 +2402,37 @@ export default function CMSDashboard() {
       </main>
     </div>
   );
+}
+
+function ZoneCheck({locations}:{locations:CampaignLocation[]}) {
+  const [point,setPoint]=useState<GeolocationCoordinates>();
+  const [message,setMessage]=useState('');
+  function check(){
+    setPoint(undefined);
+    if(!navigator.geolocation) return setMessage('Location unavailable in this browser.');
+    setMessage('Checking…');
+    navigator.geolocation.getCurrentPosition(({coords})=>{
+      setPoint(coords);
+      setMessage('Accuracy ±'+Math.round(coords.accuracy)+' m. Your coordinates stay on this device.');
+    },()=>setMessage('Location unavailable. Allow location access and try again.'),{enableHighAccuracy:true,timeout:15000});
+  }
+  return <>
+    <div className="zone-test"><button className="btn btn-secondary" disabled={message==='Checking…'} onClick={check}>Check my location</button>
+      <span role="status">{message||'One-time check using your browser location.'}</span></div>
+    <div className="zone-grid">{locations.map(l=>{
+      const rad=Math.PI/180;
+      const distance=point && 12742000*Math.asin(Math.min(1,Math.sqrt(
+        Math.sin((point.latitude-l.latitude)*rad/2)**2+Math.cos(point.latitude*rad)*Math.cos(l.latitude*rad)*Math.sin((point.longitude-l.longitude)*rad/2)**2
+      )));
+      const verdict=distance===undefined?'':Math.abs(distance-l.radius_meters)<(point?.accuracy||0)?'Near boundary':distance<=l.radius_meters?'Inside':'Outside';
+      return <article className="card" key={l.id}>
+        <span className={'badge '+(l.is_active && verdict!=='Outside'?'badge-active':'badge-archived')}>{l.is_active?verdict||'Active':'Inactive'}</span>
+        <h3>{l.name}</h3><p>{l.description}</p>
+        <strong>{l.radius_meters.toLocaleString()} m radius</strong>
+        {distance!==undefined && <span> · {(distance/1000).toFixed(2)} km away</span>}
+        <p>{l.associated_campaign_id?'Campaign '+l.associated_campaign_id:'No linked campaign'}</p>
+        <a target="_blank" rel="noreferrer" href={'https://www.openstreetmap.org/?mlat='+l.latitude+'&mlon='+l.longitude+'#map=14/'+l.latitude+'/'+l.longitude}>{l.latitude.toFixed(4)}, {l.longitude.toFixed(4)} ↗</a>
+      </article>
+    })}</div>
+  </>
 }

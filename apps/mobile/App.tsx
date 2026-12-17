@@ -114,12 +114,16 @@ export default function App() {
   }, [notice]);
 
   if(restoring)return <SafeAreaView style={[styles.outer,{justifyContent:'center'}]}><Text style={TYPO.h3}>Island Living</Text></SafeAreaView>;
+  const authOnly = overlay && (overlay.kind==='login'||overlay.kind==='welcome'||(overlay.kind==='card'&&!member));
   const name = member ? member.user.display_name?.split(' ')[0] || 'Profile' : undefined;
   return (
     <SafeAreaView style={styles.outer}>
       <WebMotion />
       <StatusBar barStyle="dark-content" backgroundColor="white" />
-      <View style={[styles.shell, !overlay && styles.wide, desktop && overlay && styles.dialog]}>
+      <View style={[styles.shell, !authOnly && styles.wide, desktop && authOnly && styles.dialog]}>
+            {desktop && !authOnly && <Header onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => {setOverlay(null);select('explore')}} onAccount={openAccount}
+              navigation={{current:tab, select:(next)=>{setOverlay(null);select(next)}, card:() => showCard()}}
+              onSearch={() => { setOverlay(null); if (tab !== 'explore') select('explore'); setSearch(true); }} />}
         {overlay && (overlay.kind === 'welcome' || overlay.kind === 'login' || (overlay.kind === 'card' && !member)) ? (
           <WelcomeScreen welcome={overlay.kind === 'welcome'} onDismiss={close} onSuccess={data => {
             setMember(data);
@@ -131,32 +135,30 @@ export default function App() {
           <DigitalCard member={member} offer={overlay.offer} close={close} />
         ) : (overlay?.kind === 'profile' || overlay?.kind === 'inbox') ? (
           <>
-            <Pressable onPress={()=>{setAlertId(undefined);close();}} accessibilityRole="button" style={styles.back}>
+            <Pressable onPress={()=>{setAlertId(undefined);close();}} accessibilityRole="button" style={[styles.back, desktop && styles.backWide]}>
               <Ionicons name="chevron-back" size={22} color={ISLAND.green}/><Text style={[TYPO.h3,{color:ISLAND.green}]}>Back</Text>
             </Pressable>
-            <ScrollView contentContainerStyle={styles.content}>
+            <ScrollView contentContainerStyle={[styles.content, desktop && styles.page]}>
               {overlay.kind==='inbox' ? <>
                 <Inbox signedIn={!!member} alertId={alertId||'inbox'}/>
-                {!member && <Pressable accessibilityRole="button" onPress={openAccount} style={styles.back}><Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>Sign in</Text></Pressable>}
+                {!member && <Pressable accessibilityRole="button" onPress={openAccount} style={[styles.back, desktop && styles.backWide]}><Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>Sign in</Text></Pressable>}
               </> : <AccountScreen member={member} onLogin={openAccount} onLogout={logout}/>}
 
             </ScrollView>
           </>
         ) : overlay?.kind === 'application' ? (
           <>
-            <Pressable style={styles.back} accessibilityRole="button" onPress={close}>
+            <Pressable style={[styles.back, desktop && styles.backWide]} accessibilityRole="button" onPress={close}>
               <Ionicons name="chevron-back" size={24} color={ISLAND.green} />
               <Text style={[TYPO.h3, { color: ISLAND.green }]}>{tab==='bookings'?'Bookings':'Merchants'}</Text>
             </Pressable>
-            <ScrollView ref={scroll} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <ScrollView ref={scroll} contentContainerStyle={[styles.content, desktop && styles.page]} keyboardShouldPersistTaps="handled">
               <MerchantApplication hotel={tab==='bookings'} onDone={close} onStep={() => scroll.current?.scrollTo({ y: 0, animated: false })} />
             </ScrollView>
           </>
         ) : (
           <>
-            {desktop && <Header onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount}
-              navigation={{current:tab, select, card:() => showCard()}}
-              onSearch={() => { if (tab !== 'explore') select('explore'); setSearch(true); }} />}
+
             {tab === 'explore' ? (
               <ExploreScreen onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} search={search} onSearchHandled={() => setSearch(false)} theme="light" name={name} onAccount={openAccount} reset={reset}
                 onOpenPartners={(query = '') => { setMerchantSearch(query); select('partners'); }} onOpenMembership={() => select('rewards')}
@@ -190,12 +192,13 @@ export default function App() {
 const styles = StyleSheet.create({
   outer: { flex: 1, alignItems: 'center', backgroundColor: 'white' },
   wide: { maxWidth: '100%' },
-  page: { width:'100%', maxWidth:940, alignSelf:'center', paddingTop:32, paddingBottom:64 },
+  page: { width:'100%', maxWidth:1264, alignSelf:'center', paddingTop:32, paddingBottom:64 },
   dialog: { marginVertical:24, borderRadius:24, borderWidth:1, borderColor:'#E7EEEF' },
   shell: { flex: 1, width: '100%', maxWidth: 540, backgroundColor: ISLAND.background,
     overflow: 'hidden', paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0 },
   body: { flex: 1 },
   content: { paddingHorizontal: 17, paddingTop: 18, paddingBottom: 124 },
+  backWide:{width:'100%', maxWidth:1264,alignSelf:'center',marginTop:10},
   back: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, minHeight: 54 },
   toast: { ...TYPO.bodyBold, position: 'absolute', left: 16, right: 16, top: 60, padding: 16, borderRadius: 16,
     overflow: 'hidden', backgroundColor: ISLAND.ink, color: 'white' },

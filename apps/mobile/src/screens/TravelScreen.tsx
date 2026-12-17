@@ -80,8 +80,10 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
       <View style={{ gap: 14 }}>
         <Text accessibilityRole="header" style={[TYPO.h1, { color: ISLAND.ink, letterSpacing: -1 }]}>Hotels & resorts</Text>
         <View style={{gap:20, flexDirection:desktop ? 'row' : 'column'}}>
-        <Image source={require('../../assets/editorial/island-cove.png')} resizeMode="cover"
-          style={[{borderRadius:21}, desktop ? {flex:1, height:438} : {width:'100%',height:144}]} />
+        <View style={desktop ? {flex:1,minHeight:360,alignSelf:'stretch'} : {width:'100%',height:144}}>
+          <Image source={require('../../assets/editorial/island-cove.png')} resizeMode="cover"
+            style={{position:'absolute',width:'100%',height:'100%',borderRadius:21}} />
+        </View>
         <View style={[{gap:14},desktop && {flex:1}]}>
         <RouteSelectorCard theme={theme} serviceType="Stays" from="" to={query.to} date={query.date}
           onChangeFrom={() => {}} onChangeTo={to => onChangeQuery({ to }, true)}

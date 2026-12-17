@@ -815,6 +815,7 @@ export default function AnalyticsInsightsModule() {
           </div>
 
           {/* ===================================================================== */}
+          <ExecutiveCharts summary={summary}/>
           {/* B. MEMBERSHIP GROWTH CHART (PRIMARY CHART #1) */}
           {/* ===================================================================== */}
           <div className="card" style={{ padding: '24px' }}>
@@ -1079,4 +1080,28 @@ export default function AnalyticsInsightsModule() {
       )}
     </div>
   );
+}
+
+function ExecutiveCharts({summary}:{summary:AnalyticsDashboardSummary}){
+  const totals=summary.promotionalPerformance.totals;
+  const top=summary.contentPerformance.items.filter(i=>i.trackedViews>0)
+    .sort((a,b)=>b.trackedViews-a.trackedViews).slice(0,5).map(i=>({name:i.title,value:i.trackedViews}));
+  function chart(title:string,items:{name:string;value:number}[],tone:string){
+    const peak=Math.max(1,...items.map(i=>i.value));
+    return <section className="card exec-chart">
+      <h3>{title}</h3>
+      {items.length===0 && <p>No tracked video views in this period.</p>}
+      {items.map(({name,value},i)=><div key={i}>
+        <div className="chart-label"><span title={name}>{name}</span><b>{value.toLocaleString()}</b></div>
+        <div className="rail"><div style={{background:tone,width:(100*value/peak)+'%'}} /></div>
+      </div>)}
+    </section>
+  }
+  return <div className="chart-grid">
+    {chart('Most watched · App views',top,'#00775f')}
+    {chart('Promotion activity',[
+      {name:'Impressions',value:totals.impressions},{name:'Offer clicks',value:totals.clicks},
+      {name:'Vouchers issued',value:totals.vouchersIssued},{name:'Vouchers redeemed',value:totals.vouchersRedeemed}
+    ],'#247698')}
+  </div>
 }

@@ -4,17 +4,19 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { VideoCategory, LocationRegion, LocationProvince, LocationCity } from '@ilc/shared';
 
 interface CategoriesLocationsModuleProps {
+  videos?:{categories:string[];status:string}[];
   mode: 'categories' | 'locations';
   isAdmin: boolean;
   onChanged?: () => void;
 }
 
 export default function CategoriesLocationsModule({
-  mode,
+  videos=[], mode,
   isAdmin,
   onChanged,
 }: CategoriesLocationsModuleProps) {
   const [categories, setCategories] = useState<VideoCategory[]>([]);
+  const [adding,setAdding]=useState(false);
   const [level, setLevel] = useState<'region' | 'province' | 'city'>('city');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState('');
@@ -121,6 +123,7 @@ export default function CategoriesLocationsModule({
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `Failed to add ${type}`);
 
+      setAdding(false);setQuery('');
       if (type === 'region') setRegName('');
       if (type === 'province') setProvName('');
       if (type === 'city') setCityName('');
@@ -157,21 +160,24 @@ export default function CategoriesLocationsModule({
     }
     return <div className="gift-admin">
       <header className="report-row">
-        <div><h1>Content Categories</h1><p>Choose the labels and order viewers see on Explore.</p></div>
+        <div><h1>Content Categories</h1><p>Only visible categories with published videos appear in Explore.</p></div>
         {isAdmin && <button className="btn btn-primary" onClick={()=>openCategory()}>Add category</button>}
       </header>
       {error && <p role="alert">{error}</p>}
       {loading && <p>Loading categories…</p>}
-      {categories.map(cat=><article className="card report-row" key={cat.id}>
-        <div><p>{cat.sort_order} · {cat.is_visible===false?'Hidden':'On Explore'}</p>
-          <h3>{cat.app_label || cat.name}</h3>
-          {!!cat.app_label && <p>{cat.name}</p>}
-        </div>
+      <section className="card catalog">
+      {categories.map(cat=>{
+        const count=videos.filter(v=>v.status==='published'&&v.categories.includes(cat.name)).length;
+        return <article className="report-row" key={cat.id}>
+        <span className="ordinal">{cat.sort_order}</span>
+        <div><strong>{cat.name}</strong>{cat.app_label && cat.app_label!==cat.name && <p>App label · {cat.app_label}</p>}</div>
+        <span className="tally">{count} published</span>
+        <span className={'badge '+(cat.is_visible!==false && count?'badge-active':'badge-archived')}>{cat.is_visible===false?'Hidden':count?'On Explore':'Empty'}</span>
         {isAdmin && <>
           <button className="btn btn-secondary" onClick={()=>openCategory(cat)}>Edit</button>
           <button className="btn btn-secondary" onClick={()=>handleToggleCategoryVisible(cat)}>{cat.is_visible===false?'Show':'Hide'}</button>
         </>}
-      </article>)}
+      </article>})}</section>
       <dialog ref={dialog} aria-label="Category details">
         <form onSubmit={handleCreateCategory}>
           <h2>{editing?'Edit category':'Add category'}</h2>
@@ -203,60 +209,62 @@ export default function CategoriesLocationsModule({
         </div>
       )}
 
-      {isAdmin && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-          <form className="card" style={{ padding: '16px' }} onSubmit={(e) => handleCreateLocation('region', e)}>
-            <h3 style={{ fontSize: '15px', marginBottom: '10px', color: 'var(--deep-ocean)' }}>1. Add Region</h3>
+      <section className="card place-manager">
+        <div className="report-row">
+          <div className="levels">{(['region','province','city'] as const).map(type =>
+            <button type="button" key={type} aria-pressed={type === level} onClick={() => {setAdding(false);setLevel(type); setQuery(''); setEditing('');}}>
+              {type === 'city' ? 'Cities' : type === 'province' ? 'Provinces' : 'Regions'}
+            </button>)}</div>
+          <input type="search" className="input-field" aria-label="Search locations" value={query} placeholder="Search locations" onChange={e => setQuery(e.target.value)} />
+          {isAdmin && <button className="btn btn-primary" aria-expanded={adding} onClick={()=>setAdding(!adding)}>{adding?'Cancel':'+ Add '+level}</button>}
+        </div>
+      {isAdmin && adding && (
+        <div className="place-create">
+          <form hidden={level!=='region'} onSubmit={(e) => handleCreateLocation('region', e)}>
+            <h3 style={{ fontSize: '15px', marginBottom: '10px', color: 'var(--deep-ocean)' }}>Add Region</h3>
             <div className="form-group">
-              <input type="text" className="input-field" placeholder="e.g. Western Visayas" value={regName} onChange={(e) => setRegName(e.target.value)} required />
+              <input aria-label="New location name" type="text" className="input-field" placeholder="e.g. Western Visayas" value={regName} onChange={(e) => setRegName(e.target.value)} required />
             </div>
             <button type="submit" className="btn btn-primary btn-sm" style={{ width: '100%' }}>+ Add Region</button>
           </form>
 
-          <form className="card" style={{ padding: '16px' }} onSubmit={(e) => handleCreateLocation('province', e)}>
-            <h3 style={{ fontSize: '15px', marginBottom: '10px', color: 'var(--deep-ocean)' }}>2. Add Province</h3>
+          <form hidden={level!=='province'} onSubmit={(e) => handleCreateLocation('province', e)}>
+            <h3 style={{ fontSize: '15px', marginBottom: '10px', color: 'var(--deep-ocean)' }}>Add Province</h3>
             <div className="form-group">
-              <select className="input-field" value={provRegionId} onChange={(e) => setProvRegionId(e.target.value)} required>
+              <select aria-label="Region" className="input-field" value={provRegionId} onChange={(e) => setProvRegionId(e.target.value)} required>
                 {regions.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <input type="text" className="input-field" placeholder="e.g. Negros Oriental" value={provName} onChange={(e) => setProvName(e.target.value)} required />
+              <input aria-label="New location name" type="text" className="input-field" placeholder="e.g. Negros Oriental" value={provName} onChange={(e) => setProvName(e.target.value)} required />
             </div>
             <button type="submit" className="btn btn-primary btn-sm" style={{ width: '100%' }}>+ Add Province</button>
           </form>
 
-          <form className="card" style={{ padding: '16px' }} onSubmit={(e) => handleCreateLocation('city', e)}>
-            <h3 style={{ fontSize: '15px', marginBottom: '10px', color: 'var(--deep-ocean)' }}>3. Add City / Municipality</h3>
+          <form hidden={level!=='city'} onSubmit={(e) => handleCreateLocation('city', e)}>
+            <h3 style={{ fontSize: '15px', marginBottom: '10px', color: 'var(--deep-ocean)' }}>Add City / Municipality</h3>
             <div className="form-group">
-              <select className="input-field" value={cityProvId} onChange={(e) => setCityProvId(e.target.value)} required>
+              <select aria-label="Province" className="input-field" value={cityProvId} onChange={(e) => setCityProvId(e.target.value)} required>
                 {provinces.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <input type="text" className="input-field" placeholder="e.g. Victorias City" value={cityName} onChange={(e) => setCityName(e.target.value)} required />
+              <input aria-label="New location name" type="text" className="input-field" placeholder="e.g. Victorias City" value={cityName} onChange={(e) => setCityName(e.target.value)} required />
             </div>
             <button type="submit" className="btn btn-primary btn-sm" style={{ width: '100%' }}>+ Add City</button>
           </form>
         </div>
       )}
 
-      <section className="card place-manager">
-        <div className="report-row">
-          <div className="levels">{(['region','province','city'] as const).map(type =>
-            <button type="button" key={type} aria-pressed={type === level} onClick={() => {setLevel(type); setQuery(''); setEditing('');}}>
-              {type === 'city' ? 'Cities' : type === 'province' ? 'Provinces' : 'Regions'}
-            </button>)}</div>
-          <input type="search" className="input-field" aria-label="Search locations" value={query} placeholder="Search locations" onChange={e => setQuery(e.target.value)} />
-        </div>
         <p>Deactivating an area hides its locations and tagged videos from Explore. Reactivate it to restore them.</p>
+        {!places.some(p=>p.name.toLowerCase().includes(query.trim().toLowerCase())) && <p role="status">No locations found.</p>}
         {places.filter(p => p.name.toLowerCase().includes(query.trim().toLowerCase())).map(place => {
           const province = 'province_id' in place ? provinces.find(p => p.id === place.province_id) : null;
-          const region = 'region_id' in place ? regions.find(r => r.id === place.region_id) : null;
+          const region = regions.find(r => r.id === (province?.region_id || ('region_id' in place ? place.region_id : undefined)));
           const hidden = region?.is_active === false || province?.is_active === false;
-          return <article key={place.id} className="report-row">
+          return <article key={place.id} className="report-row place-item">
             <div><strong>{place.name}</strong>
-              <p>{[province?.name, region?.name].filter(Boolean).join(' · ')}</p>
+              {(province || region) && <p>{[province?.name, region?.name].filter(Boolean).join(' · ')}</p>}
               <span className={`badge ${place.is_active && !hidden ? 'badge-active' : 'badge-archived'}`}>
                 {!place.is_active ? 'Inactive' : hidden ? 'Hidden by parent' : 'Active'}
               </span>
