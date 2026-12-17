@@ -37,15 +37,25 @@ export function installSounds(){
   if (!browser) return;
   const hover=(e:PointerEvent)=>{
     if(!enabled || !context || e.pointerType!=='mouse' || Date.now()-last<200) return;
-    const tile=(e.target as Element)?.closest?.('[data-motion="tile"],[data-motion="video"],[data-motion="pill"]');
+    const tile=(e.target as Element)?.closest?.('[role="button"],[role="tab"],[role="switch"],[role="link"],button');
     if(!tile || (e.relatedTarget instanceof Node && tile.contains(e.relatedTarget))) return;
     last=Date.now();
-    tone(784,0,.065,.018);
+    tone(740,0,.085,.023);tone(1109,.025,.075,.009);
   };
+  const click=(e:MouseEvent)=>{
+    if(!enabled||!(e.target instanceof Element))return;
+    const control=e.target.closest('[role="button"],[role="tab"],[role="link"],[role="switch"],button');
+    if(!control||control.getAttribute('aria-disabled')==='true')return;
+    unlock();
+    tone(554,0,.105,.045);
+    tone(831,.042,.125,.027);
+  };
+  window.addEventListener('click',click,true);
   window.addEventListener('pointerup',unlock,true);
   window.addEventListener('keydown',unlock,true);
   window.addEventListener('pointerover',hover);
   return ()=>{
+    window.removeEventListener('click',click,true);
     window.removeEventListener('pointerup',unlock,true);
     window.removeEventListener('keydown',unlock,true);
     window.removeEventListener('pointerover',hover);
@@ -62,4 +72,19 @@ export async function celebrate(){
   sound.setOnPlaybackStatusUpdate(status=>{
     if(status.isLoaded && status.didJustFinish) void sound.unloadAsync();
   });
+}
+
+let tapSound:import('expo-av').Audio.Sound|undefined;
+let preparing=false;
+export async function nativeTap(){
+  if(browser||!enabled||preparing||Date.now()-last<110)return;
+  last=Date.now();
+  preparing=true;
+  try{
+    if(!tapSound){
+      const {Audio}=require('expo-av') as typeof import('expo-av');
+      tapSound=(await Audio.Sound.createAsync(require('../../assets/tap.wav'))).sound;
+    }
+    if(enabled)await tapSound.replayAsync();
+  }catch{/* Device audio may be unavailable. */}finally{preparing=false}
 }

@@ -49,7 +49,7 @@ import {
 interface DatabaseSchema {
   stay_inventory?:StayData;
   merchant_pins?:{id:string;lat:number;lng:number}[];
-  users: Array<UserProfile & { password_hash: string }>;
+  users: Array<UserProfile & { password_hash: string; requested?:number; reset_digest?:string; reset_until?:number; auth_version?:string }>;
   membership_cards: MembershipCard[];
   videos: Video[];
   catalogVersion?: number;
@@ -693,6 +693,20 @@ class DatabaseManager {
   }
 
   // --- USERS & AUTH ---
+  merchantAccessList() {
+    return this.data.users.filter(u=>u.role==='merchant' && u.account_status==='active')
+      .map(u=>({email:u.email,name:u.merchant_name||u.display_name,requested:u.requested||0}))
+      .sort((a,b)=>b.requested-a.requested);
+  }
+
+  setMerchantAccess(id:string, fields:{password_hash?:string; requested?:number; reset_digest?:string; reset_until?:number; auth_version?:string}, actor?:string) {
+    const user=this.findUserById(id);
+    if(!user || user.role!=='merchant') throw Error('Merchant unavailable');
+    Object.assign(user,fields,{updated_at:new Date().toISOString()});
+    if(actor)this.logAuditEvent(actor,undefined,fields.password_hash?'merchant_password_changed':'merchant_link_created','merchant',id,{});
+    this.saveData(this.data);
+  }
+
   findUserByEmail(email: string) {
     return this.data.users.find((u) => u.email.toLowerCase() === email.toLowerCase());
   }
@@ -1483,7 +1497,7 @@ class DatabaseManager {
     if (application.merchant_user_id) {
       const existingMerchant = this.findUserById(application.merchant_user_id);
       if (existingMerchant) {
-        const { password_hash: _passwordHash, ...safeExisting } = existingMerchant;
+        const { password_hash: _passwordHash, reset_digest: _digest, auth_version: _version, ...safeExisting } = existingMerchant;
         return safeExisting;
       }
     }

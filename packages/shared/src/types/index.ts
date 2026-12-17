@@ -138,6 +138,10 @@ export interface CampaignLocation {
   radius_meters: number;
   is_active: boolean;
   associated_campaign_id?: string | null;
+  welcome_title?: string;
+  welcome_message?: string;
+  welcome_offer_id?: string | null;
+  welcome_enabled?: boolean;
   created_at: string;
   updated_at: string;
 }

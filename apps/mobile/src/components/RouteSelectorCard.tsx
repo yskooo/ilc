@@ -39,6 +39,7 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
 }) => {
   const t = PROTOTYPE_THEMES[theme];
   const places = useFeed<LocationHierarchyResponse>('/locations');
+  const [allPlaces,expand]=React.useState(false);
   const hubs = places.data?.cities || [];
   const isStay = serviceType === 'Stays';
 
@@ -69,11 +70,11 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
       {/* Route Inputs with Grab-style Vertical Connector */}
       <View style={styles.routeContainer}>
         {/* Connector Line & Indicators */}
-        <View style={styles.indicatorCol}>
+        {!isStay && <View style={styles.indicatorCol}>
           <View style={styles.originDot} />
           <View style={[styles.connectorLine, { backgroundColor: isDark ? 'rgba(255,255,255,0.2)' : '#CBDCD0' }]} />
           <View style={[styles.destRing, { borderColor: '#0B6A2E' }]} />
-        </View>
+        </View>}
 
         {/* Inputs Column */}
         <View style={styles.inputsCol}>
@@ -145,10 +146,11 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
         <Text style={[TYPO.micro, { color: isDark ? 'rgba(255,255,255,0.5)' : '#6B7E72', marginRight: 4 }]}>
           Places
         </Text>
-        {hubs.map((hub) => (
+        {(isStay&&!allPlaces?hubs.slice(0,2):hubs).map((hub) => (
           <TouchableOpacity
             key={hub.id}
             onPress={() => {
+              expand(false);
               if (isStay || !from || from === hub.name) {
                 onChangeTo(hub.name);
               } else {
@@ -168,12 +170,15 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
             </Text>
           </TouchableOpacity>
         ))}
+        {isStay && hubs.length>2 && <TouchableOpacity accessibilityRole="button" onPress={()=>expand(!allPlaces)} style={{padding:8}}>
+          <Text style={[TYPO.caption,{color:'#00775f',fontWeight:'700'}]}>{allPlaces?'Less':'All places'}</Text>
+        </TouchableOpacity>}
       </View>}
 
       <View style={[styles.divider, { backgroundColor: lineBorder }]} />
 
       {/* Date Selection Chunk */}
-      <View style={styles.dateRow}>
+      <View style={[styles.dateRow,{flexWrap:'wrap',rowGap:6}]}>
         <View style={styles.dateLabelGroup}>
           <Feather name="calendar" size={16} color="#0B6A2E" style={{ marginRight: 6 }} />
           <Text style={[TYPO.micro, { color: isDark ? 'rgba(255,255,255,0.6)' : '#55665A' }]}>
@@ -183,13 +188,13 @@ export const RouteSelectorCard: React.FC<RouteSelectorCardProps> = ({
 
         <View style={styles.quickDateChips}>
           <TouchableOpacity
-            onPress={() => setQuickDate(0)}
+            accessibilityRole="button" onPress={() => setQuickDate(0)}
             style={[styles.dateChip, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F0F5EE' }]}
           >
             <Text style={[TYPO.caption, { color: isDark ? '#FFFFFF' : '#0B6A2E' }]}>Today</Text>
           </TouchableOpacity>
           <TouchableOpacity
-            onPress={() => setQuickDate(1)}
+            accessibilityRole="button" onPress={() => setQuickDate(1)}
             style={[styles.dateChip, { backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : '#F0F5EE' }]}
           >
             <Text style={[TYPO.caption, { color: isDark ? '#FFFFFF' : '#0B6A2E' }]}>Tomorrow</Text>

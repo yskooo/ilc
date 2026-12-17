@@ -78,18 +78,26 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
     const end=valid ? new Date(Date.parse(query.date)+nights*86400000).toISOString().slice(0,10) : '';
     return (
       <View style={{ gap: 14 }}>
-        <Text accessibilityRole="header" style={[TYPO.h1, { color: ISLAND.ink, letterSpacing: -1 }]}>Hotels & resorts</Text>
+
         <View style={{gap:20, flexDirection:desktop ? 'row' : 'column'}}>
-        <View style={desktop ? {flex:1,minHeight:360,alignSelf:'stretch'} : {width:'100%',height:144}}>
+        <View style={desktop ? {flex:1,minHeight:340,alignSelf:'stretch'} : {width:'100%',height:162}}>
           <Image source={require('../../assets/editorial/island-cove.png')} resizeMode="cover"
             style={{position:'absolute',width:'100%',height:'100%',borderRadius:21}} />
+          <View style={[StyleSheet.absoluteFillObject,{backgroundColor:'#00282c55',borderRadius:21,justifyContent:'flex-end',padding:desktop?32:20,gap:6}]}>
+            <Text style={[TYPO.micro,{color:'white',letterSpacing:2}]}>ISLAND LIVING   /   STAYS</Text>
+            <Text accessibilityRole="header" style={[TYPO.h1,{color:'white',letterSpacing:-1,fontSize:desktop?38:26,lineHeight:desktop?46:32}]}>Hotels & resorts</Text>
+            <Text style={[TYPO.bodyBold,{color:'white'}]}>Book directly with local hosts</Text>
+          </View>
         </View>
-        <View style={[{gap:14},desktop && {flex:1}]}>
+        <View style={[{gap:12},desktop && {flex:1}]}>
         <RouteSelectorCard theme={theme} serviceType="Stays" from="" to={query.to} date={query.date}
           onChangeFrom={() => {}} onChangeTo={to => onChangeQuery({ to }, true)}
           onChangeDate={date => onChangeQuery({ date }, true)} />
+        <View style={{backgroundColor:"white",borderRadius:19,paddingHorizontal:16,paddingVertical:8,gap:6}}>
         <Counter label="Nights" value={nights} limit={30} change={setNights}/>
+        <View style={{height:1,backgroundColor:ISLAND.field}}/>
         <Counter label="Guests" value={guests} limit={50} change={setGuests}/>
+        </View>
         <Pressable accessibilityRole="button" onPress={() => {
           if (!valid) return onPushToast('Bookings','Choose a valid check-in date from today onward.');
           if (!destination || !query.date) return onPushToast('Bookings', 'Choose a destination and a check-in date.');
@@ -100,6 +108,7 @@ export const TravelScreen: React.FC<TravelScreenProps> = ({
         </Pressable>
         </View>
         </View>
+        {searched && <Text style={[TYPO.h2,{color:ISLAND.ink}]}>Stays in {destination}</Text>}
         {searched && directory.status}
         {searched && directory.data && !matches.length && <Text style={[TYPO.body,{color:ISLAND.muted}]}>No approved hotels here yet.</Text>}
         <Stays key={signedIn?'member':'guest'} signedIn={signedIn} onLogin={onLogin} start={query.date} end={end} nights={nights} guests={guests}

@@ -1,3 +1,4 @@
+import { NearbySettings } from '../components/Nearby';
 import { changeSounds, soundsEnabled, celebrate } from '../services/sound';
 import { Celebration } from '../components/Celebration';
 import { Inbox } from '../components/Inbox';
@@ -115,6 +116,7 @@ export function AccountScreen({member,alertId,onLogout,onLogin}:Pick<Props,'memb
     </Pressable>
     </View><View style={[styles.stack,desktop && {flex:1.5}]}>
       <Text style={[TYPO.h3,{color:ISLAND.ink}]}>Notifications</Text>
+      <NearbySettings/>
       <Inbox key={member?.user.id||'guest'} alertId={alertId} signedIn={!!member}/>
     </View></View>
   </View>;

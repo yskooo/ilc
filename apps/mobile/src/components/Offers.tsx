@@ -36,12 +36,18 @@ export function useFeed<T>(url: string | null, refresh = 0) {
   return { data, status };
 }
 
-export function OfferList({ offers, showCard }: { offers: MerchantOffer[]; showCard: (offer: MerchantOffer) => void }) {
+export function OfferList({ offers, showCard, editorial }: { editorial?:boolean; offers: MerchantOffer[]; showCard: (offer: MerchantOffer) => void }) {
   return (
     <>
       {offers.map(offer => (
         <Pressable {...motion('tile')} key={offer.id} accessibilityRole="button" onPress={() => showCard(offer)}
           accessibilityHint="Show your digital card at the merchant" style={({ pressed }) => [styles.offer, pressed && { opacity: 0.72 }]}>
+          {editorial&&offer.promotion_image_url&&<View style={{borderRadius:16,overflow:'hidden',backgroundColor:ISLAND.mint}}>
+            <Image source={{uri:offer.promotion_image_url}} style={{width:'100%',aspectRatio:2.32}} resizeMode="cover"/>
+            <View style={{position:'absolute',bottom:12,left:12,right:12,flexDirection:'row',alignItems:'center'}}>
+              <Text numberOfLines={1} style={[styles.link,{color:'white',backgroundColor:'#003f36eb',paddingVertical:7,paddingHorizontal:12,borderRadius:13,overflow:'hidden'}]}>{offer.merchant_name}</Text>
+            </View>
+          </View>}
           <View style={styles.line}>
             <Text style={styles.badge}><Ionicons name="pricetag" size={14} />  {offer.discount_label}</Text>
             <Text style={styles.link}><Ionicons name="star" color="#B37500" size={16} />  +{offer.points_awarded} pts</Text>

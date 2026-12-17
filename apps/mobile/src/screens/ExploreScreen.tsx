@@ -61,7 +61,7 @@ export function ExploreScreen({
   const width = measured || Math.min(1264, viewport);
   const across = width >= 1140 ? 4 : 3;
   const preview = Math.floor((width - 32 - 20 * (across - 1)) / across);
-  const columns = fontScale > 1.45 || width < 310 ? 2 : width >= 760 ? 8 : 4;
+  const columns = fontScale > 1.45 || width < 310 ? 2 : width >= 940 ? 8 : 4;
   const tile = Math.floor((width - 32 - (columns - 1) * 10) / columns);
   const card = Math.min(390, Math.round(width * 0.78));
   const home = useRef<ScrollView>(null);
@@ -146,7 +146,7 @@ export function ExploreScreen({
   const featured = videos.filter(v => v.is_featured);
   const tiles = categories.map(c => ({
     key: c.id,
-    art: [(tile < 90 && (!c.app_label || c.app_label === c.name) && topics[c.name]?.[0]) || c.app_label || c.name, topics[c.name]?.[1] || 'movie-open', topics[c.name]?.[2] || '#008785', topics[c.name]?.[3] || '#A3E6FA'] as [string, IconName, string, string],
+    art: [(tile < 116 && (!c.app_label || c.app_label === c.name) && topics[c.name]?.[0]) || c.app_label || c.name, topics[c.name]?.[1] || 'movie-open', topics[c.name]?.[2] || '#008785', topics[c.name]?.[3] || '#A3E6FA'] as [string, IconName, string, string],
     target: { kind: 'topic', name: c.name } as Collection,
   }));
   if (featured.length) tiles.push({ key: 'featured', art: ['Featured', 'star', '#176BC1', '#A6DAFF'], target: { kind: 'featured' } });
@@ -188,9 +188,10 @@ export function ExploreScreen({
             </View>
             <View style={styles.grid}>
               {visibleTiles.map(({ key, art: [label, icon, tint, accent], target }) => (
-                <Pressable {...motion('tile')} key={key} accessibilityRole="button" accessibilityLabel={target.kind === 'topic' ? target.name : label}
+                <View key={key} style={{width: (100 / columns + '%') as `${number}%`,paddingHorizontal:5}}>
+                <Pressable {...motion('tile')} accessibilityRole="button" accessibilityLabel={target.kind === 'topic' ? target.name : label}
                   onPress={() => setCollection(target)} style={({ pressed }) => [
-                    styles.tile, { width: tile, minHeight: Math.max(74, Math.min(92, tile)), backgroundColor: color.surface },
+                    styles.tile, { width: '100%', flexGrow:1, minHeight: Math.max(74, Math.min(92, tile)), backgroundColor: color.surface },
                     pressed && styles.pressed,
                   ]}>
                   <View {...motion("icon")} style={styles.symbol}>
@@ -199,14 +200,14 @@ export function ExploreScreen({
                   </View>
                   <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.84}
                     style={[styles.tileLabel, { color: color.ink, fontSize: tile < 78 ? 12 : 13.5 }]}>{label}</Text>
-                </Pressable>
+                </Pressable></View>
               ))}
-              {compactGrid && <Pressable {...motion("tile")} accessibilityRole="button" accessibilityLabel={expanded ? 'Fewer categories' : 'More categories'}
+              {compactGrid && <View style={{width:(100 / columns + '%') as `${number}%`,paddingHorizontal:5}}><Pressable {...motion("tile")} accessibilityRole="button" accessibilityLabel={expanded ? 'Fewer categories' : 'More categories'}
                 accessibilityState={{ expanded }} onPress={() => setExpanded(value => !value)}
-                style={[styles.tile, { width: tile, minHeight: Math.max(74, Math.min(92,tile)), backgroundColor: color.surface }]}>
+                style={[styles.tile, { width:'100%',flexGrow:1,minHeight: Math.max(74, Math.min(92,tile)), backgroundColor: color.surface }]}>
                 <View {...motion("icon")} style={styles.symbol}><Ionicons name={expanded ? 'chevron-up-circle' : 'ellipsis-horizontal-circle'} size={32} color={ISLAND.blue} /></View>
                 <Text style={[styles.tileLabel, {color: color.ink, fontSize: tile < 78 ? 12 : 13.5}]}>{expanded ? 'Less' : 'More'}</Text>
-              </Pressable>}
+              </Pressable></View>}
             </View>
             <View style={[styles.section, desktop && { marginTop: 22, marginBottom: 10 }]}>
               <Text accessibilityRole="header" style={[styles.heading, { color: color.ink }]}>Latest videos</Text>
@@ -281,7 +282,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   hidden: { display: 'none' },
   content: { paddingBottom: 124 },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginTop: 0, paddingHorizontal: 16 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-start', rowGap: 10, paddingHorizontal: 11 },
   tile: { alignItems: 'center', justifyContent: 'center', borderRadius: 21, borderCurve: 'continuous',
     gap: 5, paddingVertical: 10, ...SHADOWS.card },
   symbol: { width: 42, height: 38, alignItems: 'center', justifyContent: 'center' },

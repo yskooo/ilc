@@ -56,11 +56,14 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
           <Text style={s.copy}>{h.city} · {h.description}</Text>
           {rooms?.length===0 && <Text style={s.copy}>No matching rooms for this stay.</Text>}
           <View style={{flexDirection:'row',gap:16,flexWrap:'wrap'}}>
-          {rooms?.map(r=><View key={r.id} style={[s.room,{flexGrow:1,flexBasis:320,minWidth:0}]}>
+          {rooms?.map(r=><View key={r.id} style={[s.room,{flexGrow:1,flexBasis:300,minWidth:0,padding:12,borderRadius:20,backgroundColor:'#f4f8f7',borderWidth:1,borderColor:selected?.id===r.id?ISLAND.green:'#e7efec'}]}>
             {r.photo && <Image source={{uri:r.photo}} accessibilityLabel={r.name} resizeMode="cover"
               style={{width:'100%',aspectRatio:1.78,maxHeight:310,borderRadius:15,backgroundColor:ISLAND.mint}}/>}
-            <Text style={s.heading}>{r.name}</Text>
-            <Text style={s.copy}>{r.free} left · Up to {r.capacity} {r.capacity===1?'guest':'guests'} · {money(r.rate)} per night</Text>
+            <View style={{flexDirection:'row',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+              <Text style={[s.heading,{flexGrow:1}]}>{r.name}</Text>
+              <Text style={[s.action,{backgroundColor:ISLAND.mint,paddingVertical:5,paddingHorizontal:10,borderRadius:12,fontSize:12,overflow:'hidden'}]}>{r.free} left</Text>
+            </View>
+            <Text style={s.copy}>Up to {r.capacity} {r.capacity===1?'guest':'guests'} · {money(r.rate)} per night</Text>
             <Text style={s.title}>{money(nights*r.rate)} total</Text>
             {selected?.id===r.id && signedIn ? <>
               <View style={{alignItems:'center',gap:8}}>

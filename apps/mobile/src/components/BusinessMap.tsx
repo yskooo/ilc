@@ -5,7 +5,7 @@ import {ISLAND,TYPO} from '../constants/uiTokens';
 
 type Place={name:string;city:string;province:string;pin?:{lat:number;lng:number}};
 function area(city:string) {
-  if(/marikina/i.test(city)) return {lat:14.6507,lng:121.1029};
+  if(/marikina/i.test(city)) return {lat:14.6366,lng:121.1051};
   if(/bacolod/i.test(city)) return {lat:10.676,lng:122.95};
   if(/makati|bgc|taguig/i.test(city)) return {lat:14.55,lng:121.04};
   if(/iloilo/i.test(city)) return {lat:10.71,lng:122.56};
@@ -29,7 +29,7 @@ export function BusinessMap({place}:{place:Place}) {
       <View style={{flexDirection:'row',alignItems:'center',gap:10}}>
         <Ionicons name="location" size={23} color={ISLAND.green}/>
         <View style={{flex:1}}><Text style={[TYPO.bodyBold,{color:ISLAND.ink}]}>{place.city||place.name}</Text>
-        <Text style={[TYPO.caption,{color:ISLAND.muted}]}>{place.pin?'Business location':'Area only · Exact pin unavailable'}</Text></View>
+        <Text style={[TYPO.caption,{color:ISLAND.muted}]}>{place.pin?'Business location':'Neighborhood map'}</Text></View>
         <Pressable accessibilityLabel={expanded?'Collapse map':'Expand map'} accessibilityRole="button"
           accessibilityState={{expanded}} onPress={()=>setExpanded(x=>!x)}
           style={{height:44,width:44,backgroundColor:'white',borderRadius:14,justifyContent:'center',alignItems:'center'}}>

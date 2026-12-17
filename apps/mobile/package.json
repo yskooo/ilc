@@ -17,6 +17,7 @@
     "@ilc/shared": "file:../../packages/shared",
     "expo": "~51.0.28",
     "expo-av": "~14.0.7",
+    "expo-location": "~17.0.1",
     "expo-notifications": "^0.28.19",
     "expo-secure-store": "~13.0.2",
     "expo-status-bar": "~1.12.1",

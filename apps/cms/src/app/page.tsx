@@ -1,6 +1,7 @@
 'use client';
 
 import { formatILCDate } from '@ilc/shared';
+import {ZoneEditor,MerchantAccess} from './components/AccessControls';
 import React, { useState, useEffect } from 'react';
 import Image from 'next/image';
 import {
@@ -40,6 +41,7 @@ export default function CMSDashboard() {
     | 'vod'
     | 'categories'
     | 'hierarchy'
+    | 'access'
     | 'applications'
     | 'merchants'
     | 'gifts'
@@ -77,6 +79,7 @@ export default function CMSDashboard() {
     [['hierarchy','Places'],['locations','Geofences']],
     [['applications','Applications'],['merchants','Insights'],['feedback','Feedback']],
   ];
+  if(isAdministrator)sections[2].push(['access','Access']);
   const section=sections.find(items=>items.some(([id])=>id===activeTab));
   const [videos, setVideos] = useState<Video[]>([]);
   const [categories, setCategories] = useState<VideoCategory[]>([]);
@@ -1204,6 +1207,7 @@ export default function CMSDashboard() {
         )}
 
         {/* TAB 1E: PARTNER APPLICATIONS */}
+        {activeTab==='access' && isAdministrator && <MerchantAccess/>}
         {activeTab === 'applications' && (
           <PartnerApplicationsModule onChanged={fetchPartnerApplications} />
         )}
@@ -1487,14 +1491,14 @@ export default function CMSDashboard() {
                   Geofences
                 </h1>
                 <p style={{ color: 'var(--muted-text)', fontSize: '14px' }}>
-                  Check whether this device is inside an active zone. No alerts are sent.
+                  Manage arrival messages and rewards. Checking your position here sends no alerts.
                 </p>
               </div>
               <button className="btn btn-primary" onClick={() => setIsAddLocationModalOpen(true)}>
                 + Add zone
               </button>
             </div>
-            <ZoneCheck locations={locations} />
+            <ZoneCheck locations={locations} refresh={fetchLocations} />
           </div>
         )}
 
@@ -2404,7 +2408,8 @@ export default function CMSDashboard() {
   );
 }
 
-function ZoneCheck({locations}:{locations:CampaignLocation[]}) {
+function ZoneCheck({locations,refresh}:{locations:CampaignLocation[];refresh:()=>void}) {
+  const [editing,setEditing]=useState<CampaignLocation>();
   const [point,setPoint]=useState<GeolocationCoordinates>();
   const [message,setMessage]=useState('');
   function check(){
@@ -2417,6 +2422,7 @@ function ZoneCheck({locations}:{locations:CampaignLocation[]}) {
     },()=>setMessage('Location unavailable. Allow location access and try again.'),{enableHighAccuracy:true,timeout:15000});
   }
   return <>
+    {editing && <ZoneEditor zone={editing} done={()=>{setEditing(undefined);refresh()}}/>}
     <div className="zone-test"><button className="btn btn-secondary" disabled={message==='Checking…'} onClick={check}>Check my location</button>
       <span role="status">{message||'One-time check using your browser location.'}</span></div>
     <div className="zone-grid">{locations.map(l=>{
@@ -2430,8 +2436,9 @@ function ZoneCheck({locations}:{locations:CampaignLocation[]}) {
         <h3>{l.name}</h3><p>{l.description}</p>
         <strong>{l.radius_meters.toLocaleString()} m radius</strong>
         {distance!==undefined && <span> · {(distance/1000).toFixed(2)} km away</span>}
-        <p>{l.associated_campaign_id?'Campaign '+l.associated_campaign_id:'No linked campaign'}</p>
+        <p>{l.welcome_enabled ? 'Welcome · '+l.welcome_title : l.associated_campaign_id?'Campaign '+l.associated_campaign_id:'Welcome off'}</p>
         <a target="_blank" rel="noreferrer" href={'https://www.openstreetmap.org/?mlat='+l.latitude+'&mlon='+l.longitude+'#map=14/'+l.latitude+'/'+l.longitude}>{l.latitude.toFixed(4)}, {l.longitude.toFixed(4)} ↗</a>
+        <div style={{marginTop:16}}><button className="btn btn-secondary" onClick={()=>setEditing(l)}>Edit welcome</button></div>
       </article>
     })}</div>
   </>

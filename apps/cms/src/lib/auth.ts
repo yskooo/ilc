@@ -51,6 +51,7 @@ export interface TokenPayload {
   email: string;
   role: UserRole;
   exp: number;
+  auth_version?:string;
 }
 
 function signPayload(base64Payload: string): string {
@@ -60,9 +61,10 @@ function signPayload(base64Payload: string): string {
     .digest('base64url');
 }
 
-export function generateToken(user: UserProfile): string {
+export function generateToken(user: UserProfile & {auth_version?:string}): string {
   const payload: TokenPayload = {
     userId: user.id,
+    auth_version:user.auth_version,
     email: user.email,
     role: user.role,
     exp: Math.floor(Date.now() / 1000) + 30 * 24 * 60 * 60, // 30 days
@@ -119,7 +121,7 @@ export function getUserFromRequest(req: NextRequest): UserProfile | null {
   if (!payload) return null;
 
   const user = db.findUserById(payload.userId);
-  if (!user || user.account_status !== 'active') return null;
+  if (!user || user.account_status !== 'active' || user.auth_version !== payload.auth_version) return null;
 
   return user;
 }

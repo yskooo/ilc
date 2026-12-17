@@ -1,3 +1,4 @@
+import {NearbyProvider} from './src/components/Nearby';
 import { Inbox } from './src/components/Inbox';
 import { remember, restoreViewer } from './src/services/viewerSession';
 import { api } from './src/services/api';
@@ -67,6 +68,7 @@ export default function App() {
     setOverlay({kind:'inbox'});
   }
   useEffect(()=>listenForAlerts(id=>{
+    if(id.startsWith('nearby:')){select('rewards');return}
     openInbox(id);
     scroll.current?.scrollTo({y:0,animated:false});
   }),[]);
@@ -117,6 +119,7 @@ export default function App() {
   const authOnly = overlay && (overlay.kind==='login'||overlay.kind==='welcome'||(overlay.kind==='card'&&!member));
   const name = member ? member.user.display_name?.split(' ')[0] || 'Profile' : undefined;
   return (
+    <NearbyProvider open={()=>select('partners')} showCard={showCard}>
     <SafeAreaView style={styles.outer}>
       <WebMotion />
       <StatusBar barStyle="dark-content" backgroundColor="white" />
@@ -168,7 +171,7 @@ export default function App() {
                 {!desktop && <Header onInbox={()=>openInbox()} onProfile={()=>setOverlay({kind:'profile'})} name={name} onHome={() => select('explore')} onAccount={openAccount} />}
                 <ScrollView ref={scroll} style={styles.body} contentContainerStyle={[styles.content, desktop && styles.page]}
                   keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-                  {tab === 'partners' && <MerchantsScreen initialSearch={merchantSearch} showCard={showCard} apply={() => setOverlay({ kind: 'application' })} />}
+                  {tab === 'partners' && <MerchantsScreen book={city=>{setTravelQuery(q=>({...q,to:city}));setTravelSearched(false);select('bookings')}} initialSearch={merchantSearch} showCard={showCard} apply={() => setOverlay({ kind: 'application' })} />}
                   {tab === 'rewards' && <ProfileScreen member={member} refresh={reset} showCard={showCard} onLogin={openAccount} />}
                   {tab === 'bookings' && <TravelScreen signedIn={!!member} onLogin={openAccount} theme="light" hotelsOnly onListHotel={()=>setOverlay({kind:'application'})} query={travelQuery} searched={travelSearched}
                     onChangeQuery={(changes, clear) => {
@@ -186,6 +189,7 @@ export default function App() {
         {!!notice && <Text accessibilityRole="alert" style={styles.toast}>{notice}</Text>}
       </View>
     </SafeAreaView>
+    </NearbyProvider>
   );
 }
 

@@ -117,6 +117,9 @@ export default function MerchantPortal() {
   const [token, setToken] = useState('');
   const [user, setUser] = useState<UserProfile | null>(null);
   const [email, setEmail] = useState('');
+  const [mode,modeSet]=useState<'login'|'forgot'|'reset'|'change'>('login');
+  const [key,setKey]=useState('');
+  const [info,tell]=useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [offers, setOffers] = useState<MerchantOffer[]>([]);
@@ -145,6 +148,12 @@ export default function MerchantPortal() {
   };
 
   useEffect(() => {
+    const params=new URLSearchParams(window.location.hash.slice(1));
+    if(params.get('reset')){
+      setKey(params.get('reset')!);setEmail(params.get('email')||'');modeSet('reset');
+      history.replaceState(null,'',location.pathname);
+      return;
+    }
     let active=true;
     request<{user:UserProfile|null}>('/auth/session','').then(({user})=>{
       if (active && user?.role==='merchant') { setUser(user); return load(''); }
@@ -253,6 +262,30 @@ export default function MerchantPortal() {
     } catch { setModalError('Unable to load locations. Close this window and try again.'); }
   };
   const logo = <img className="logo" src="/ilc-light.png" alt="Island Living Channel" />;
+  if(mode!=='login')return <main className="access" style={{minHeight:'100dvh'}}>
+    <div className="loginCard">{logo}
+      <h2>{mode==='forgot'?'Forgot password?':mode==='change'?'Change password':'Choose a password'}</h2>
+      <p>{mode==='forgot'?'Request a private link from the ILC team. They will verify your business email before sharing it.':'Use at least 12 characters. Updating your password signs out every session.'}</p>
+      <form onSubmit={e=>{
+        e.preventDefault();
+        const form=new FormData(e.currentTarget);
+        void act(async()=>{
+          if(form.get('new')!==form.get('confirm'))throw Error('Passwords do not match.');
+          await request('/merchant/password',token,{method:'POST',body:JSON.stringify({action:mode==='forgot'?'request':mode,email,key,password:form.get('new'),current:form.get('current')})});
+          if(mode==='change')await signOut();
+          tell(mode==='forgot'?'If this is an active merchant email, ILC will review your request.':'Password updated. Sign in with your new password.');
+          setPassword('');setKey('');modeSet('login');
+        });
+      }}>
+        {mode!=='change'&&<label>Business email<input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></label>}
+        {mode==='change'&&<label>Current password<input type="password" name="current" autoComplete="current-password" required/></label>}
+        {mode!=='forgot'&&<><label>New password<input name="new" type="password" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+          <label>Confirm password<input name="confirm" type="password" autoComplete="new-password" required/></label></>}
+        {error&&<p className="error" role="alert">{error}</p>}
+        <button className="primary" disabled={pending}>{mode==='forgot'?'Request reset link':'Save password'}</button>
+        <button className="text" type="button" disabled={pending} onClick={()=>{setError('');setKey('');modeSet('login')}}>Cancel</button>
+      </form></div></main>;
+
   if (!user) return (
     <main className="entry">
       <section className="welcomePhoto">
@@ -263,6 +296,7 @@ export default function MerchantPortal() {
         <div className="loginCard">
           {logo}
           <h2>Merchant sign in</h2>
+          {info&&<p role="status">{info}</p>}
           <p>Manage your offers and verify member cards.</p>
           <form onSubmit={event => { event.preventDefault(); void act(() => login(event)); }}>
             <label>Business email<input type="email" autoComplete="username" placeholder="you@business.com"
@@ -274,6 +308,7 @@ export default function MerchantPortal() {
             {error && <p className="error" role="alert">{error}</p>}
             <button disabled={pending} className="primary">{pending ? 'Signing in…' : 'Sign in'} <Icon name="arrow" /></button>
           </form>
+          <button type="button" className="text" style={{marginTop:16}} onClick={()=>{tell('');setError('');modeSet('forgot')}}>Forgot password?</button>
           <p className="help">New to ILC? Open Merchants in the <a href={process.env.NEXT_PUBLIC_VIEWER_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:8081' : 'https://ilc-app.expo.app')}>viewer app</a> to apply.</p>
         </div>
       </section>
@@ -333,6 +368,7 @@ export default function MerchantPortal() {
               if (file) void act(()=>saveLogo(file));
             }}/>
           </label>
+          <button onClick={()=>{setError('');modeSet('change')}}>Change password</button>
           {user.avatar_url && <button disabled={pending} onClick={()=>act(()=>saveLogo(null))}>Remove</button>}
         </div>}
         <div className="headline">

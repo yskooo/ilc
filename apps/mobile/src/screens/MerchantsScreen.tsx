@@ -21,7 +21,7 @@ const portal = process.env.EXPO_PUBLIC_MERCHANT_URL || (__DEV__
   ? Platform.OS === 'android' ? 'http://10.0.2.2:3001' : 'http://localhost:3001'
   : 'https://ilc-merchant.pages.dev');
 
-export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: (offer: MerchantOffer) => void; apply: () => void; initialSearch: string }) {
+export function MerchantsScreen({ showCard, apply, initialSearch,book }: { book:(city:string)=>void; showCard: (offer: MerchantOffer) => void; apply: () => void; initialSearch: string }) {
   const [city, setCity] = useState('');
   const [query, setQuery] = useState(initialSearch);
   const [failed, setFailed] = useState(false);
@@ -39,9 +39,14 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
   const split = desktop && deals.length > 0 && results.length > 0;
   return (
     <View style={styles.stack}>
-      <Text accessibilityRole="header" style={styles.heading}>Merchants</Text>
+      <View style={{flexDirection:'row',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+        <Text accessibilityRole="header" style={[styles.heading,{flexGrow:1}]}>Merchants</Text>
+        <Pressable accessibilityRole="button" {...motion('control')} onPress={apply} style={{flexDirection:'row',gap:6,alignItems:'center',minHeight:44}}>
+          <Ionicons name="add-circle-outline" size={20} color={ISLAND.green}/><Text style={[TYPO.bodyBold,{color:ISLAND.green}]}>List a business</Text>
+        </Pressable>
+      </View>
       <View style={styles.find}>
-        <Ionicons name="search-outline" color={ISLAND.blue} size={21} />
+        <Ionicons name="search-outline" color={ISLAND.green} size={21} />
         <TextInput accessibilityLabel="Search merchants" placeholder="Business, city or offer" value={query}
           onChangeText={setQuery} placeholderTextColor={ISLAND.muted} style={styles.input} />
         {!!query && <Pressable accessibilityRole="button" accessibilityLabel="Clear search" hitSlop={8} onPress={() => setQuery('')}>
@@ -60,7 +65,7 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
       <View style={[styles.stack,split && {flex:1}]}>
       {promotions.status}
       {deals.length > 0 && <Text style={styles.sub}>Local offers</Text>}
-      <OfferList offers={deals} showCard={showCard} />
+      <OfferList editorial offers={deals} showCard={showCard} />
       </View>
       <View style={[styles.stack,split && {flex:1}]}>
       {directory.status}
@@ -75,6 +80,9 @@ export function MerchantsScreen({ showCard, apply, initialSearch }: { showCard: 
             {!!m.description && <Text style={styles.caption}>{m.description}</Text>}
           </View>
           </View>
+          {m.category==='Hotel / Resort'&&<Pressable {...motion('pill')} accessibilityRole="button" style={styles.join} onPress={()=>book(m.city)}>
+            <Text style={[TYPO.bodyBold,{color:'white'}]}>Find rooms in {m.city}  →</Text>
+          </Pressable>}
           <BusinessMap place={m}/>
         </View>
       ))}
@@ -103,11 +111,11 @@ const styles = StyleSheet.create({
   stack: { gap: 13 },
   heading: { ...TYPO.h1, color: ISLAND.ink, letterSpacing: -1 },
   sub: { ...TYPO.h2, color: ISLAND.ink, letterSpacing: -0.6 },
-  find: { flexDirection: 'row', gap: 9, alignItems: 'center', backgroundColor: ISLAND.field, borderRadius: 16, paddingHorizontal: 14 },
+  find: { flexDirection: 'row', gap: 9, alignItems: 'center', backgroundColor: 'white', borderWidth:1,borderColor:'#d9e9e5', borderRadius: 16, paddingHorizontal: 14 },
   input: { ...TYPO.body, fontSize: 16, flex: 1, minHeight: 48, color: ISLAND.ink },
   area: { paddingHorizontal: 16, minHeight: 42, backgroundColor: ISLAND.mint, borderRadius: 24, justifyContent: 'center' },
   active: { backgroundColor: ISLAND.green },
-  listing: { backgroundColor: 'white', padding: 16, flexDirection: 'row', gap: 12, borderRadius: 18 },
+  listing: { backgroundColor: 'white', padding: 16, flexDirection: 'row', gap: 14, borderRadius: 22,borderWidth:1,borderColor:'#deeae9' },
   caption: { ...TYPO.body, color: ISLAND.muted },
   callout: { backgroundColor: ISLAND.mint, padding: 18, paddingBottom: 8, borderRadius: 22, gap: 10 },
   join: { backgroundColor: ISLAND.green, borderRadius: 25, alignItems: 'center', justifyContent: 'center', minHeight: 48 },

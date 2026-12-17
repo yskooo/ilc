@@ -1,3 +1,4 @@
+import {nativeTap} from '../services/sound';
 import React from 'react';
 import { Platform, useWindowDimensions } from 'react-native';
 
