@@ -23,7 +23,7 @@ function Spark({ index, progress }: { index:number; progress:SharedValue<number>
     backgroundColor:[ISLAND.green,'#F8AB26','#18B7AD','#E97845'][index%4]},style]} />;
 }
 
-export function Celebration() {
+export function Celebration({label="Your gift is ready!"}:{label?:string}) {
   const reduced = useReducedMotion();
   const progress = useSharedValue(0);
   useEffect(() => {
@@ -37,6 +37,6 @@ export function Celebration() {
       {!reduced && Array.from({length:16},(_,index)=><Spark key={index} index={index} progress={progress}/>)}
       <Animated.View style={pop}><Ionicons name="checkmark-circle" size={58} color={ISLAND.green}/></Animated.View>
     </View>
-    <Text accessibilityRole="alert" style={[TYPO.h3,{color:ISLAND.green}]}>Your gift is ready!</Text>
+    {!!label&&<Text accessibilityRole="alert" style={[TYPO.h3,{color:ISLAND.green}]}>{label}</Text>}
   </View>;
 }

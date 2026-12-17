@@ -119,7 +119,7 @@ export default function App() {
   const authOnly = overlay && (overlay.kind==='login'||overlay.kind==='welcome'||(overlay.kind==='card'&&!member));
   const name = member ? member.user.display_name?.split(' ')[0] || 'Profile' : undefined;
   return (
-    <NearbyProvider open={()=>select('partners')} showCard={showCard}>
+    <NearbyProvider ready={!authOnly} open={()=>select('partners')} showCard={showCard}>
     <SafeAreaView style={styles.outer}>
       <WebMotion />
       <StatusBar barStyle="dark-content" backgroundColor="white" />

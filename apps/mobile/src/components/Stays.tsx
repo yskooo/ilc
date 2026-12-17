@@ -1,3 +1,7 @@
+import {Ionicons} from '@expo/vector-icons';
+import {Modal,SafeAreaView,ScrollView} from 'react-native';
+import {Celebration} from './Celebration';
+import {celebrate} from '../services/sound';
 import React,{useState} from 'react';
 import {Image,Pressable,StyleSheet,Text,View} from 'react-native';
 import {formatILCDate} from '@ilc/shared';
@@ -13,6 +17,11 @@ type Room={photo?:string;id:string;hotel:string;name:string;rate:number;free:num
 type Booking={id:string;name:string;property:string;total:number;start:string;end:string;status:string;created:number};
 const money=(amount:number)=>'₱'+amount.toLocaleString('en-PH');
 
+function StatusChip({status}:{status:string}){
+  const [backgroundColor,color]=status==='confirmed'?['#d6f6e9','#006545']:status==='expired'?['#e9edf3','#47546a']:status==='pending'?['#fff2d4','#835005']:['#ffeaec','#982c43'];
+  return <Text style={[TYPO.bodyBold,{fontSize:13,backgroundColor,color,borderRadius:22,paddingHorizontal:12,paddingVertical:6,overflow:'hidden'}]}>{status[0].toUpperCase()+status.slice(1)}</Text>
+}
+
 export function Counter({label,value,limit,change}:{label:string;value:number;limit:number;change:(n:number)=>void}){
   return <View style={s.row}>
     <Text style={s.heading}>{label}</Text>
@@ -27,6 +36,7 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
 }){
   const [revision,refresh]=React.useReducer(n=>n+1,0);
   const [selected,select]=useState<Room>();
+  const [receipt,setReceipt]=useState('');
   const [cancel,setCancel]=useState('');
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
@@ -38,12 +48,56 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
     setBusy(true);setMessage('');
     try{
       const result=await api.fetch<{id:string}>('/stays',{method:'POST',body:JSON.stringify(body)});
-      setMessage(cancel?'Booking cancelled.':'Test payment submitted · '+result.id.slice(0,8).toUpperCase()+' · Waiting for hotel confirmation.');
+      if(cancel)setMessage('Booking cancelled.');
+      else {setReceipt(result.id.slice(0,8).toUpperCase());void celebrate().catch(()=>{});}
       select(undefined);setCancel('');
-    }catch(e){setMessage(e instanceof Error?e.message:'Refresh and retry.');select(undefined);}
+    }catch(e){setMessage(e instanceof Error?e.message:'Refresh and retry.');}
     finally{setBusy(false);refresh();}
   }
   return <View style={{gap:14}}>
+    {(!!receipt||!!selected)&&signedIn&&<Modal transparent animationType="fade"
+      onRequestClose={()=>{if(!busy){select(undefined);setReceipt("")}}}>
+      {selected?<SafeAreaView style={{flex:1,backgroundColor:ISLAND.background}}>
+        <ScrollView contentContainerStyle={{width:'100%',maxWidth:1060,alignSelf:'center',padding:18,paddingBottom:50,gap:18}}>
+          <Pressable accessibilityRole="button" disabled={busy} onPress={()=>select(undefined)} style={[s.link,{alignSelf:'flex-start',flexDirection:'row',alignItems:'center'}]}>
+            <Ionicons name="chevron-back" size={20} color={ISLAND.green}/><Text style={s.action}>Rooms</Text>
+          </Pressable>
+          <Text accessibilityRole="header" style={[TYPO.h1,{color:ISLAND.ink}]}>Checkout</Text>
+          <View style={{flexDirection:'row',gap:18,flexWrap:'wrap',alignItems:'flex-start'}}>
+            <View style={[s.card,{flexBasis:320,flexGrow:1,flexShrink:1,minWidth:0}]}>
+              {selected.photo&&<Image source={{uri:selected.photo}} style={{width:'100%',aspectRatio:2.15,borderRadius:16}}/>}
+              <Text style={s.action}>{hotels.find(h=>h.id===selected.hotel)?.name}</Text>
+              <Text style={s.title}>{selected.name}</Text>
+              <Text style={s.copy}>{formatILCDate(start)} – {formatILCDate(end)} · {guests} {guests===1?'guest':'guests'}</Text>
+              <Text style={s.copy}>{money(selected.rate)} × {nights} {nights===1?'night':'nights'}</Text>
+              <View style={[s.row,{borderTopWidth:1,borderColor:'#d9e9e4',paddingTop:14}]}>
+                <Text style={s.heading}>Total</Text><Text style={s.title}>{money(nights*selected.rate)}</Text>
+              </View>
+            </View>
+            <View style={[s.card,{flexBasis:320,flexGrow:1,flexShrink:1,minWidth:0,gap:16}]}>
+              <Text style={s.title}>GCash simulation</Text>
+              <View style={{alignItems:'center'}}><PrototypeQrCode seed={'ILC-TEST-'+selected.id.slice(0,8)+'-'+nights*selected.rate} size={156}/></View>
+              <Text style={s.copy}>Test only. No money will move. The hotel has 30 minutes to confirm your request.</Text>
+              {!!message&&<Text accessibilityRole="alert" style={{color:'#a33645'}}>{message}</Text>}
+              <Pressable {...motion('pill')} accessibilityRole="button" style={s.primary} disabled={busy}
+                onPress={()=>submit({action:'simulate',room:selected.id,rate:selected.rate,start,end,guests})}>
+                <Text style={s.white}>{busy?'Submitting…':'Simulate payment · '+money(nights*selected.rate)}</Text>
+              </Pressable>
+            </View>
+          </View>
+        </ScrollView>
+      </SafeAreaView>
+:
+      <View style={{flex:1,padding:18,alignItems:'center',justifyContent:'center',backgroundColor:'#072f2caa'}}>
+        <View style={[s.card,{width:'100%',maxWidth:410,alignItems:'center',padding:24,gap:16}]}>
+          <Celebration label=""/>
+          <Text accessibilityRole="alert" style={[s.title,{textAlign:'center'}]}>Booking request sent!</Text>
+          <Text style={s.action}>Pending confirmation · {receipt}</Text>
+          <Text style={[s.copy,{textAlign:'center'}]}>Your simulated payment was successful. The hotel has 30 minutes to confirm. Check My bookings for updates.</Text>
+          <Pressable accessibilityRole="button" style={[s.primary,{width:'100%'}]} onPress={()=>setReceipt('')}><Text style={s.white}>Done</Text></Pressable>
+        </View>
+      </View>}
+    </Modal>}
     {searched && <>
       <Text style={s.copy}>{formatILCDate(start)} – {formatILCDate(end)} · {guests} {guests===1?'guest':'guests'}</Text>
       {stock.status}
@@ -65,21 +119,10 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
             </View>
             <Text style={s.copy}>Up to {r.capacity} {r.capacity===1?'guest':'guests'} · {money(r.rate)} per night</Text>
             <Text style={s.title}>{money(nights*r.rate)} total</Text>
-            {selected?.id===r.id && signedIn ? <>
-              <View style={{alignItems:'center',gap:8}}>
-                <Text style={s.action}>GCash simulation</Text>
-                <PrototypeQrCode seed={'ILC-TEST-'+r.id.slice(0,8)+'-'+nights*r.rate} size={156}/>
-                <Text style={s.copy}>Test QR only. No transfer or banking app needed. The hotel has 30 minutes to confirm.</Text>
-              </View>
-              <Pressable {...motion('pill')} accessibilityRole="button" disabled={busy} style={s.primary}
-                onPress={()=>submit({action:'simulate',room:r.id,rate:selected.rate,start,end,guests})}>
-                <Text style={s.white}>{busy?'Submitting…':'Simulate payment · '+money(nights*r.rate)}</Text>
-              </Pressable>
-              <Pressable accessibilityRole="button" style={s.link} onPress={()=>select(undefined)}><Text style={s.action}>Go back</Text></Pressable>
-            </> : <Pressable {...motion('pill')} accessibilityRole="button" disabled={busy} style={s.primary}
+            <Pressable {...motion('pill')} accessibilityRole="button" disabled={busy} style={s.primary}
               onPress={()=>{setMessage('');setCancel('');if(signedIn)select(r);else onLogin();}}>
-              <Text style={s.white}>{signedIn?'Review test booking':'Sign in to book'}</Text>
-            </Pressable>}
+              <Text style={s.white}>{signedIn?'Continue to checkout':'Sign in to book'}</Text>
+            </Pressable>
           </View>)}
           </View>
           <BusinessMap place={h}/>
@@ -94,7 +137,7 @@ export function Stays({hotels,start,end,nights,guests,signedIn,onLogin,searched}
       {mine.status}
       {mine.data?.bookings.length===0 && <Text style={s.copy}>Your test stays will appear here.</Text>}
       {mine.data?.bookings.map(b=><View key={b.id} style={s.card}>
-        <Text style={s.action}>{b.status.toUpperCase()} · {b.id.slice(0,8).toUpperCase()}</Text>
+        <View style={s.row}><StatusChip status={b.status}/><Text style={s.copy}>{b.id.slice(0,8).toUpperCase()}</Text></View>
         <Text style={s.heading}>{b.property} · {b.name}</Text>
         <Text style={s.copy}>{formatILCDate(b.start)} – {formatILCDate(b.end)}</Text>
         <Text style={s.copy}>{money(b.total)} · Simulated GCash</Text>

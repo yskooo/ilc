@@ -111,6 +111,9 @@ export function AccountScreen({member,alertId,onLogout,onLogin}:Pick<Props,'memb
         <Text style={styles.link}>{sounds?'On':'Off'}</Text>
       </Pressable>
 
+    {sounds&&<Pressable accessibilityRole="button" style={styles.join} onPress={()=>void celebrate().catch(()=>{})}>
+      <Text style={styles.link}>Preview sound</Text>
+    </Pressable>}
     <Pressable accessibilityRole="button" onPress={member?onLogout:onLogin} style={styles.join}>
       <Text style={styles.link}>{member?'Sign out':'Sign in'}</Text>
     </Pressable>

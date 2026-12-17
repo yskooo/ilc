@@ -361,15 +361,20 @@ export default function MerchantPortal() {
       <main className="wrap dashboard">
         {section === 'Overview' && <div className="shopBrand">
           {user.avatar_url ? <img alt={shop + ' logo'} src={user.avatar_url}/> : <span>{shop.slice(0,1).toUpperCase()}</span>}
+          <details className="shopOptions" onBlur={e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}
+            onKeyDown={e=>{if(e.key==='Escape')e.currentTarget.open=false}}>
+            <summary aria-label="Business settings">•••</summary>
+            <div>
           <label>{user.avatar_url ? 'Change logo' : 'Add business logo'}
             <input type="file" accept="image/png,image/jpeg,image/webp" disabled={pending} onChange={event=>{
               const file = event.target.files?.[0];
               event.target.value = '';
-              if (file) void act(()=>saveLogo(file));
+              if(file){event.currentTarget.closest('details')?.removeAttribute('open');void act(()=>saveLogo(file))}
             }}/>
           </label>
           <button onClick={()=>{setError('');modeSet('change')}}>Change password</button>
-          {user.avatar_url && <button disabled={pending} onClick={()=>act(()=>saveLogo(null))}>Remove</button>}
+          {user.avatar_url && <button disabled={pending} onClick={e=>{if(confirm("Remove your business logo?")){e.currentTarget.closest("details")?.removeAttribute("open");void act(()=>saveLogo(null))}}}>Remove logo</button>}
+            </div></details>
         </div>}
         <div className="headline">
           <div><p className="eyebrow"><Icon name="shop" />{section === 'Overview' ? 'Merchant dashboard' : shop}</p>

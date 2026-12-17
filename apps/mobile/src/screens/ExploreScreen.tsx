@@ -271,7 +271,7 @@ export function ExploreScreen({
             theme={theme} onPlay={play} onBack={back} loading={loading} />
         </View>
       )}
-      {player && <VideoDetail key={player.id} video={player} videos={videos} theme={theme} onClose={back} onPlay={play} />}
+      {player && <VideoDetail rewards={onOpenMembership} stays={onOpenBookings} key={player.id} video={player} videos={videos} theme={theme} onClose={back} onPlay={play} />}
     </View>
   );
 }

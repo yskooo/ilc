@@ -4,7 +4,7 @@ import {Ionicons} from '@expo/vector-icons';
 import type {CampaignLocation as Zone,MerchantOffer} from '@ilc/shared';
 import {api} from '../services/api';
 import {ISLAND,TYPO} from '../constants/uiTokens';
-import {useFeed} from './Offers';
+
 
 const web=Platform.OS==='web';
 const pref='ilc-nearby';
@@ -62,26 +62,44 @@ export function NearbySettings(){
     {enabled&&<Pressable accessibilityRole="button" onPress={test} style={s.row}><Text style={s.link}>Test my location</Text></Pressable>}
   </View>
 }
-export function NearbyProvider({children,open,showCard}:{children:React.ReactNode;open:()=>void;showCard:(o:MerchantOffer)=>void}){
+export function NearbyProvider({children,open,showCard,ready}:{ready:boolean;children:React.ReactNode;open:()=>void;showCard:(o:MerchantOffer)=>void}){
   const [enabled,set]=useState(false);
   const [status,say]=useState('');
   const [testCount,retry]=useState(0);
   const [zone,welcome]=useState<Zone>();
   const [active,resume]=useState(true);
-  const [rev,refresh]=useState(0);
-  const offers=useFeed<{offers:MerchantOffer[]}>(zone?.welcome_offer_id?'/merchant/offers':null,rev);
-  const reward=offers.data?.offers.find(o=>o.id===zone?.welcome_offer_id);
+  const [ask,prompt]=useState(false);
+  const [reward,offer]=useState<MerchantOffer>();
   const inside=useRef(new Set<string>());
   const force=useRef(false);
   useEffect(()=>{
     let mounted=true;
-    void read(pref).then(value=>{if(mounted&&value==='on')set(true)});
+    void read(pref).then(value=>{if(mounted){if(value==='on')set(true);else if(value!=='off')prompt(true)}});
     const sub=AppState.addEventListener('change',v=>resume(v==='active'));
-    return ()=>{mounted=false;sub.remove()};
+    const visibility=()=>resume(!document.hidden);
+    if(web){visibility();document.addEventListener('visibilitychange',visibility)}
+    return ()=>{mounted=false;sub.remove();if(web)document.removeEventListener('visibilitychange',visibility)};
   },[]);
   useEffect(()=>{
-    if(!enabled||!active)return;
+    if(!enabled||!active||!ready)return;
     let alive=true,stop=()=>{},zones:Zone[]=[],last:Point|undefined;
+    let serial=0;
+    const present=async(z:Zone)=>{
+      const request=++serial;
+      let deal:MerchantOffer|undefined;
+      if(z.welcome_offer_id){
+        try{
+          const data=await api.fetch<{offers:MerchantOffer[]}>('/merchant/offers');
+          deal=data.offers.find(o=>o.id===z.welcome_offer_id&&o.is_active);
+        }catch{/* Keep the welcome free of unavailable promotions. */}
+      }
+      if(!alive||request!==serial||!inside.current.has(z.id))return;
+      const safe=z.welcome_offer_id&&!deal?
+        {...z,welcome_title:'Welcome to '+z.name.split(' · ')[0]+'!',welcome_message:'Explore local businesses and discover what’s nearby.',welcome_offer_id:null}:z;
+      offer(deal);
+      welcome(safe);
+      void notify(safe).catch(()=>say('Inside '+safe.name+' · In-app alerts only'));
+    };
     const check=(p:Point)=>{
       if(!alive)return;
       last=p;
@@ -89,7 +107,8 @@ export function NearbyProvider({children,open,showCard}:{children:React.ReactNod
       let match:Zone|undefined,uncertain=false;
       for(const z of zones){
         const d=meters(p,z),radius=z.radius_meters;
-        if(d>radius+Math.max(50,accuracy))inside.current.delete(z.id);
+        if(d>radius+Math.max(50,accuracy)&&inside.current.delete(z.id))
+          welcome(prev=>prev?.id===z.id?undefined:prev);
         if(d<=radius && accuracy>radius){uncertain=true;continue}
         if(d<=radius && (!match||d<meters(p,match)))match=z;
       }
@@ -103,9 +122,7 @@ export function NearbyProvider({children,open,showCard}:{children:React.ReactNod
       if(!force.current&&inside.current.has(match.id))return;
       force.current=false;
       inside.current.add(match.id);
-      refresh(v=>v+1);
-      welcome(match);
-      void notify(match).catch(()=>say('Inside '+match!.name+' · In-app alerts only'));
+      void present(match);
     };
     const fail=(denied:boolean)=>{
       if(!alive)return;
@@ -117,6 +134,7 @@ export function NearbyProvider({children,open,showCard}:{children:React.ReactNod
         const data=await api.fetch<{locations:Zone[]}>('/campaigns/locations');
         if(!alive)return;
         zones=data.locations.filter(z=>z.is_active&&z.welcome_enabled&&z.welcome_title&&z.welcome_message);
+        welcome(current=>current&&zones.some(z=>z.id===current.id)?current:undefined);
         if(last)check(last);
       }catch{zones=[];say('Unable to load welcomes. Check your connection.')}
     };
@@ -135,25 +153,50 @@ export function NearbyProvider({children,open,showCard}:{children:React.ReactNod
     }).catch(()=>fail(true));
     const timer=setInterval(load,120000);
     return ()=>{alive=false;clearInterval(timer);stop()};
-  },[enabled,active,testCount]);
+  },[enabled,active,testCount,ready]);
+  useEffect(()=>{
+    if(!zone?.welcome_offer_id||!active)return;
+    let alive=true;
+    const verify=async()=>{
+      const list=await api.fetch<{offers:MerchantOffer[]}>('/merchant/offers').catch(()=>null);
+      if(!alive)return;
+      const current=list?.offers.find(o=>o.id===zone.welcome_offer_id&&o.is_active);
+      offer(current);
+      if(!current)welcome(undefined);
+    };
+    void verify();
+    const timer=setInterval(verify,30000);
+    return ()=>{alive=false;clearInterval(timer)};
+  },[zone,active]);
+  function decline(){prompt(false);void save(pref,'off')}
   async function toggle(){
+    prompt(false);
     if(enabled){set(false);inside.current.clear();say('');await save(pref,'off');return}
     try{await permission();set(true);await save(pref,'on')}catch(e){say(e instanceof Error?e.message:'Allow location access.')}
   }
   return <Nearby.Provider value={{enabled,status,toggle,test:()=>{force.current=true;retry(n=>n+1)}}}>
     {children}
-    {zone&&<Modal transparent animationType="fade" onRequestClose={()=>welcome(undefined)}>
+    {ready&&ask&&<Modal transparent animationType="fade" onRequestClose={decline}>
+      <View style={s.scrim}><View style={s.panel}>
+        <Ionicons name="location" color={ISLAND.green} size={36}/>
+        <Text accessibilityRole="header" style={[TYPO.h2,{color:ISLAND.ink}]}>Discover offers nearby?</Text>
+        <Text style={[TYPO.body,{color:ISLAND.muted}]}>Allow location and notifications to get local welcomes while Island Living is open. Your location stays on this device. Change this anytime in Profile.</Text>
+        <Pressable accessibilityRole="button" onPress={toggle} style={s.action}><Text style={[TYPO.bodyBold,{color:'white'}]}>Okay</Text></Pressable>
+        <Pressable accessibilityRole="button" onPress={decline} style={[s.row,{justifyContent:'center'}]}><Text style={s.link}>No thanks</Text></Pressable>
+      </View></View>
+    </Modal>}
+    {ready&&zone&&<Modal transparent animationType="fade" onRequestClose={()=>welcome(undefined)}>
       <View style={s.scrim}><ScrollView style={{width:"100%",maxWidth:440,flexGrow:0}} contentContainerStyle={s.panel}>
         <View style={s.row}><Ionicons name="location" size={22} color={ISLAND.green}/><Text style={[s.link,{flex:1}]}>{zone.name}</Text>
           <Pressable accessibilityRole="button" accessibilityLabel="Close welcome" hitSlop={10} onPress={()=>welcome(undefined)}><Ionicons name="close" size={26}/></Pressable>
         </View>
         <Text style={[TYPO.h1,{color:ISLAND.ink}]}>{zone.welcome_title}</Text>
         <Text style={[TYPO.body,{color:ISLAND.muted}]}>{zone.welcome_message}</Text>
-        {!!zone.welcome_offer_id&&offers.status}
+
         {reward?<View style={s.offer}>
           <Text style={s.link}>{reward.merchant_name} · {reward.discount_label} · +{reward.points_awarded} pts</Text>
           <Text style={TYPO.h3}>{reward.title}</Text><Text style={TYPO.body}>{reward.description}</Text>
-        </View>:!!zone.welcome_offer_id&&offers.data&&<Text>This offer is no longer active.</Text>}
+        </View>:null}
         <Pressable style={s.action} accessibilityRole="button" onPress={()=>{welcome(undefined);reward?showCard(reward):open()}}>
           <Text style={[TYPO.bodyBold,{color:'white'}]}>{reward?'Show digital card':'Explore merchants'}</Text>
         </Pressable>

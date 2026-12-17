@@ -16,14 +16,16 @@ export function changeSounds(value:boolean){
   }
 }
 function unlock(){
-  if (!enabled || !browser || !window.AudioContext) return;
+  if (!enabled || !browser) return;
   try {
-    context ??= new AudioContext();
-    if(context.state==='suspended') void context.resume().catch(()=>{});
+    const Audio=window.AudioContext||(window as Window & {webkitAudioContext?:typeof AudioContext}).webkitAudioContext;
+    if(!Audio)return;
+    if(!context||context.state==='closed')context=new Audio({latencyHint:'interactive'});
+    if(context.state!=='running')void context.resume().catch(()=>{});
   } catch {}
 }
 function tone(frequency:number, delay:number, decay:number, volume:number){
-  if (!context || !enabled) return;
+  if (!context || !enabled || context.state==='closed') return;
   const osc=context.createOscillator(), gain=context.createGain();
   const start=context.currentTime+delay;
   osc.frequency.value=frequency;
@@ -36,35 +38,41 @@ function tone(frequency:number, delay:number, decay:number, volume:number){
 export function installSounds(){
   if (!browser) return;
   const hover=(e:PointerEvent)=>{
+    if(enabled&&context&&context.state!=='running')unlock();
     if(!enabled || !context || e.pointerType!=='mouse' || Date.now()-last<200) return;
     const tile=(e.target as Element)?.closest?.('[role="button"],[role="tab"],[role="switch"],[role="link"],button');
     if(!tile || (e.relatedTarget instanceof Node && tile.contains(e.relatedTarget))) return;
     last=Date.now();
-    tone(740,0,.085,.023);tone(1109,.025,.075,.009);
+    tone(740,0,.17,.092);tone(1109,.04,.14,.045);
   };
   const click=(e:MouseEvent)=>{
     if(!enabled||!(e.target instanceof Element))return;
     const control=e.target.closest('[role="button"],[role="tab"],[role="link"],[role="switch"],button');
     if(!control||control.getAttribute('aria-disabled')==='true')return;
     unlock();
-    tone(554,0,.105,.045);
-    tone(831,.042,.125,.027);
+    tone(554,0,.19,.17);
+    tone(831,.045,.22,.11);
   };
   window.addEventListener('click',click,true);
+  window.addEventListener('pointerdown',unlock,true);
+  window.addEventListener('touchend',unlock,true);
   window.addEventListener('pointerup',unlock,true);
   window.addEventListener('keydown',unlock,true);
-  window.addEventListener('pointerover',hover);
+  window.addEventListener('pointerover',hover,true);
   return ()=>{
     window.removeEventListener('click',click,true);
+    window.removeEventListener('pointerdown',unlock,true);
+    window.removeEventListener('touchend',unlock,true);
     window.removeEventListener('pointerup',unlock,true);
     window.removeEventListener('keydown',unlock,true);
-    window.removeEventListener('pointerover',hover);
+    window.removeEventListener('pointerover',hover,true);
   };
 }
 export async function celebrate(){
   if (!enabled) return;
   if(browser){
-    [659.25,830.61,987.77,1318.51].forEach((f,i)=>tone(f,i*.085,.60,.075));
+    unlock();
+    [659.25,830.61,987.77,1318.51].forEach((f,i)=>tone(f,i*.105,.70,.14));
     return;
   }
   const {Audio}=require('expo-av') as typeof import('expo-av');

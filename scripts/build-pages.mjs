@@ -16,7 +16,7 @@ for(const app of ['cms','merchant']){
     `,loader:'tsx',resolveDir:process.cwd()},bundle:true,minify:true,platform:'browser',
     jsx:'automatic',tsconfig:folder+'/tsconfig.json',outfile:out+'/app.js',
     alias:{'next/image':'./scripts/platform/image.jsx','@ilc/shared':'./packages/shared/src/index.ts'},
-    define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIEWER_URL':'"https://ilc-app.expo.app"'}});
+    define:{'process.env.NEXT_PUBLIC_ADDRESS_SEARCH_URL':JSON.stringify(process.env.NEXT_PUBLIC_ADDRESS_SEARCH_URL||''),'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_VIEWER_URL':'"https://ilc-app.expo.app"'}});
   fs.copyFileSync(folder+'/src/app/globals.css',out+'/app.css');
   await build({entryPoints:['scripts/platform/pages.js'],bundle:true,format:'esm',outfile:out+'/_worker.js',
     define:{PUBLIC_ANON:JSON.stringify(anon),ILC_ENDPOINT:JSON.stringify(endpoint)}});

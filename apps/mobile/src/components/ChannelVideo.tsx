@@ -71,11 +71,13 @@ export const ChannelVideo = memo(function ChannelVideo({ video, theme, compact, 
 });
 
 interface DetailProps extends CardProps {
+  rewards:()=>void;
+  stays:()=>void;
   videos: Video[];
   onClose: () => void;
 }
 
-export function VideoDetail({ video, videos, theme, onClose, onPlay }: DetailProps) {
+export function VideoDetail({ video, videos, theme, onClose, onPlay, rewards, stays }: DetailProps) {
   const [expanded, setExpanded] = useState(false);
   const tags = Array.from(new Set([...(video.title.match(/#[\w]+/g) || []), ...(video.tags || [])]
     .map(t => t.replace(/[^a-z0-9_ñ]/gi, '').toLowerCase())
@@ -128,6 +130,13 @@ export function VideoDetail({ video, videos, theme, onClose, onPlay }: DetailPro
           </Pressable>
         )}
         {(failed || !url) && <Text style={[TYPO.body, { color: color.muted }]}>This video is unavailable.</Text>}
+        <View style={{flexDirection:'row',gap:10,flexWrap:'wrap',marginVertical:8}}>
+          {([['bed-outline','Find stays',stays],['gift-outline','Rewards',rewards]] as const).map(([icon,title,action])=>
+            <Pressable key={title} accessibilityRole="button" onPress={action}
+              style={({pressed})=>({flexDirection:'row',alignItems:'center',justifyContent:'center',gap:6,backgroundColor:pressed?'#bfeadb':'#e1f6ef',minHeight:46,borderRadius:16,flexGrow:1,paddingHorizontal:12})}>
+              <Ionicons name={icon} size={18} color="#00634f"/><Text style={{color:'#00634f',fontWeight:'600'}}>{title}</Text>
+            </Pressable>)}
+        </View>
         </View>
         {related.length > 0 && (
           <View style={[{gap:14}, desktop && {width:'32%'}]}>
